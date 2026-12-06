@@ -8,7 +8,7 @@ export const RESUME_DATA = {
   location: "California",
   locationLink: "https://www.google.com/maps/place/San+Lorenzo",
   about:
-    " Business oriented Systems Administrator with experience within Semi-conductor industry. Versed in modern System Administration by leveraging quantitative and qualitative properties to execute formal system specifications. ",
+    "Business-oriented Systems Administrator with experience in the semiconductor industry. Versed in modern System Administration by leveraging quantitative and qualitative properties to execute formal system specifications.",
   summary:
     "I simplify complex IT problems so businesses can focus on growth.",
   avatarUrl: "https://avatars.githubusercontent.com/u/19968028?v=4",
@@ -56,6 +56,18 @@ export const RESUME_DATA = {
     },
 
     {
+      company: "Tesla",
+      link: "https://www.tesla.com/",
+      badges: ["Data Collection Operator"],
+      title: "Full-Time",
+      logo: "", // Add logo if available
+      start: "March 2025",
+      end: "June 2025",
+      description: ("Led the deployment of specific workflows to improve efficiency and reduce errors during crucial live data captures."
+      ),
+    },
+    
+    {
       company: "Bay Seal Company",
       link: "https://www.bayseal.com/",
       badges: ["IT Support Specialist"],
@@ -80,18 +92,6 @@ export const RESUME_DATA = {
 
     },
   
-   {
-      company: "Tesla",
-      link: "https://www.tesla.com/",
-      badges: ["Data Collection Operator"],
-      title: "Full-Time",
-      logo: "", // Add logo if available
-      start: "March 2025 - ",
-      end: "June 2025",
-      description: ("Led the deployment of specific workflows to improve effeciency and reduce errors during crucial live data captures."
-      ),
-    },
-    
     {
       company: "Renascent Technology, LLC",
       link: "https://german-cruz.notion.site/german-cruz/Howdy-935cd4f92a214580b93f6ece3efc0d0a",
@@ -187,84 +187,5 @@ export const RESUME_DATA = {
       },
     },  
 
-  ],
-
-
-  clients: [
-    
-    {
-      title: "Trunk Tools",
-      techStack: [
-        "construction",
-        "technical advisor",
-        "retrival",
-      ],
-      description:
-        "Trunk Tools addresses the skilled labor shortage in construction, enhancing workforce productivity through AI-based tools.",
-      link: {
-        label: "trunktools.com",
-        href: "https://trunktools.com/",
-      },
-    },
-    {
-      title: "Modal Labs",
-      techStack: ["technical writing", "python"],
-      description:
-        "Modal specializes in cloud functions, offering a platform for running generative AI models, large-scale batch jobs, and more.",
-      link: {
-        label: "modal.com",
-        href: "https://modal.com/",
-      },
-    },
-    {
-      title: "Pydantic",
-      techStack: ["technical writing", "python"],
-      description:
-        "Pydantic provides data validation and settings management using Python type annotations, enforcing type hints at runtime with user-friendly error handling.",
-      link: {
-        label: "pydantic.dev",
-        href: "http://pydantic.dev",
-      },
-    },
-    {
-      title: "Weight & Biases",
-      techStack: [
-        "technical writing",
-        "education",
-        "machine learning",
-      ],
-      description:
-        "Wandb (Weights & Biases) provides a platform for tracking machine learning experiments, offering tools for visualization, comparison, and collaboration in ML projects.",
-      link: {
-        label: "wandb.ai",
-        href: "https://wandb.ai/",
-      },
-    },
-    {
-      title: "New Computer",
-      techStack: ["personal computing", "python"],
-      description:
-        "Dot by New Computer is an intelligent guide designed to help you remember, organize, and navigate your life.",
-      link: {
-        label: "new.computer",
-        href: "http://new.computer",
-      },
-    },
-
-    {
-      title: "Kay.ai",
-      techStack: [
-        "retrieval",
-        "evals",
-        "infrastucture",
-        "python",
-      ],
-      description:
-        "Retrieve relevant context from the semantic web for your LLM apps with fully hosted embeddings.",
-      link: {
-        label: "Kay.ai",
-        href: "http://Kay.ai",
-      },
-    },
-  ],
+  ]
 } as const;
