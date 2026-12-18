@@ -8,10 +8,27 @@ import { GlobeIcon, MailIcon, PhoneIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RESUME_DATA } from "@/data/resume-data";
 import { ProjectCard } from "@/components/project-card";
+import { PrintButton } from "@/components/print-button";
+
+const TITLE = `${RESUME_DATA.name} | IT Support and Robotics Technician`;
 
 export const metadata: Metadata = {
-  title: `${RESUME_DATA.name} | ${RESUME_DATA.about}`,
-  description: RESUME_DATA.summary,
+  metadataBase: new URL(RESUME_DATA.siteUrl),
+  title: TITLE,
+  description: RESUME_DATA.about,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: TITLE,
+    description: RESUME_DATA.about,
+    url: "/",
+    siteName: RESUME_DATA.name,
+    type: "profile",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: RESUME_DATA.about,
+  },
 };
 
 export default function Page() {
@@ -34,6 +51,18 @@ export default function Page() {
                 {RESUME_DATA.location}
               </a>
             </p>
+            <p className="max-w-md text-pretty text-sm font-medium text-green-700">
+              {RESUME_DATA.openTo}
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1 print:hidden">
+              <Button size="sm" className="h-8 gap-1.5" asChild>
+                <a href={`mailto:${RESUME_DATA.contact.email}`}>
+                  <MailIcon className="h-4 w-4" />
+                  Email me
+                </a>
+              </Button>
+              <PrintButton />
+            </div>
             <div className="flex gap-x-1 pt-1 font-mono text-sm text-muted-foreground print:hidden">
               {RESUME_DATA.contact.email ? (
                 <Button
@@ -87,7 +116,7 @@ export default function Page() {
             </div>
           </div>
 
-          <Avatar className="h-28 w-28">
+          <Avatar className="h-20 w-20 shrink-0 md:h-28 md:w-28">
             <AvatarImage alt={RESUME_DATA.name} src={RESUME_DATA.avatarUrl} />
             <AvatarFallback>{RESUME_DATA.initials}</AvatarFallback>
           </Avatar>
@@ -99,13 +128,42 @@ export default function Page() {
           </p>
         </Section>
         <Section>
+          <h2 className="text-xl font-bold">Results</h2>
+          {RESUME_DATA.caseStudies.map((study) => {
+            return (
+              <Card key={study.title}>
+                <CardHeader>
+                  <h3 className="font-semibold leading-none">{study.title}</h3>
+                  <h4 className="pt-1 font-mono text-sm leading-none text-muted-foreground">
+                    {study.company}
+                  </h4>
+                </CardHeader>
+                <CardContent className="mt-2 space-y-1 text-xs">
+                  <p>
+                    <span className="font-semibold">Problem: </span>
+                    {study.problem}
+                  </p>
+                  <p>
+                    <span className="font-semibold">What I did: </span>
+                    {study.action}
+                  </p>
+                  <p>
+                    <span className="font-semibold">Result: </span>
+                    {study.result}
+                  </p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </Section>
+        <Section>
           <h2 className="text-xl font-bold">Work Experience</h2>
           {RESUME_DATA.work.map((work) => {
             return (
               <Card key={work.company}>
                 <CardHeader>
-                  <div className="flex items-center justify-between gap-x-2 text-base">
-                    <h3 className="inline-flex items-center justify-center gap-x-1 font-semibold leading-none">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-base">
+                    <h3 className="inline-flex flex-wrap items-center gap-x-1 gap-y-1 font-semibold leading-none">
                       {work.link ? (
                         <a className="hover:underline" href={work.link}>
                           {work.company}
@@ -136,7 +194,11 @@ export default function Page() {
                   </h4>
                 </CardHeader>
                 <CardContent className="mt-2 text-xs">
-                  {work.description}
+                  <ul className="list-disc space-y-1 pl-4">
+                    {work.bullets.map((bullet) => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
+                  </ul>
                 </CardContent>
               </Card>
             );
