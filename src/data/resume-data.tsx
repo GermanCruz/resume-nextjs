@@ -1,6 +1,5 @@
 import { GitHubIcon } from "../components/icons/GitHubIcon";
 import { LinkedInIcon } from "../components/icons/LinkedInIcon";
-import { XIcon } from "../components/icons/XIcon";
 
 export const RESUME_DATA = {
   name: "German Cruz",
@@ -26,11 +25,6 @@ export const RESUME_DATA = {
         name: "LinkedIn",
         url: "https://www.linkedin.com/in/german-cruz-01b06a2a7/",
         icon: LinkedInIcon,
-      },
-      {
-        name: "X",
-        url: "https://twitter.com/tester1cr",
-        icon: XIcon,
       },
     ],
   },
