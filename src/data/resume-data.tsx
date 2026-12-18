@@ -15,8 +15,7 @@ export const RESUME_DATA = {
   personalWebsiteUrl: "https://german-cruz.notion.site/german-cruz/Howdy-935cd4f92a214580b93f6ece3efc0d0a",
   contact: {
     email: "germancruz2017@gmail.com",
-    // Phone left blank until German confirms which number to show.
-    tel: "",
+    tel: "+1 510 225 5740",
     social: [
       {
         name: "GitHub",
