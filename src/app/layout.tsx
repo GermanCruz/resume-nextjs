@@ -4,9 +4,11 @@ import { Inter } from "next/font/google";
 
 import "./globals.css";
 import React from "react";
+import { RESUME_DATA } from "@/data/resume-data";
 
 export const metadata: Metadata = {
-  title: "German Cruz | Resume",
+  metadataBase: new URL(RESUME_DATA.siteUrl),
+  title: "German Cruz | IT Support and Robotics Technician",
   description: "Resume of German Cruz, desktop support and IT specialist in San Leandro, CA.",
 };
 
