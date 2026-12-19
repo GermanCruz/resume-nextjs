@@ -122,39 +122,18 @@ export default function Page() {
           </Avatar>
         </div>
         <Section>
-          <h2 className="text-xl font-bold">About</h2>
-          <p className="text-pretty font-mono text-sm text-muted-foreground">
-            {RESUME_DATA.summary}
-          </p>
-        </Section>
-        <Section>
           <h2 className="text-xl font-bold">Results</h2>
-          {RESUME_DATA.caseStudies.map((study) => {
-            return (
-              <Card key={study.title}>
-                <CardHeader>
-                  <h3 className="font-semibold leading-none">{study.title}</h3>
-                  <h4 className="pt-1 font-mono text-sm leading-none text-muted-foreground">
-                    {study.company}
-                  </h4>
-                </CardHeader>
-                <CardContent className="mt-2 space-y-1 text-xs">
-                  <p>
-                    <span className="font-semibold">Problem: </span>
-                    {study.problem}
-                  </p>
-                  <p>
-                    <span className="font-semibold">What I did: </span>
-                    {study.action}
-                  </p>
-                  <p>
-                    <span className="font-semibold">Result: </span>
-                    {study.result}
-                  </p>
-                </CardContent>
-              </Card>
-            );
-          })}
+          <ul className="space-y-2">
+            {RESUME_DATA.results.map((result) => (
+              <li key={result.text} className="text-sm">
+                <span className="font-semibold">{result.text}</span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {" "}
+                  · {result.company}
+                </span>
+              </li>
+            ))}
+          </ul>
         </Section>
         <Section>
           <h2 className="text-xl font-bold">Work Experience</h2>
@@ -185,7 +164,9 @@ export default function Page() {
                       </span>
                     </h3>
                     <div className="text-sm tabular-nums text-gray-500">
-                      {work.start} - {work.end}
+                      {work.start === work.end
+                        ? work.start
+                        : `${work.start} - ${work.end}`}
                     </div>
                   </div>
 
@@ -203,6 +184,9 @@ export default function Page() {
               </Card>
             );
           })}
+          <p className="text-xs text-muted-foreground">
+            {RESUME_DATA.earlierWork}
+          </p>
         </Section>
         <Section>
           <h2 className="text-xl font-bold">Education</h2>
@@ -274,10 +258,6 @@ export default function Page() {
 
       <CommandMenu
         links={[
-          {
-            url: RESUME_DATA.personalWebsiteUrl,
-            title: "Personal Website",
-          },
           ...RESUME_DATA.contact.social.map((socialMediaLink) => ({
             url: socialMediaLink.url,
             title: socialMediaLink.name,
