@@ -12,10 +12,7 @@ export const RESUME_DATA = {
     "Hands-on desktop support and IT specialist with 3+ years supporting Windows, macOS and Linux endpoints in robotics, autonomous-vehicle, municipal and multi-company environments.",
   openTo:
     "Open to IT support, endpoint and robotics technician roles. U.S. citizen, open to remote work and relocation.",
-  summary:
-    "I simplify complex IT problems so businesses can focus on growth.",
   avatarUrl: "https://avatars.githubusercontent.com/u/19968028?v=4",
-  personalWebsiteUrl: "https://german-cruz.notion.site/german-cruz/Howdy-935cd4f92a214580b93f6ece3efc0d0a",
   contact: {
     email: "germancruz2017@gmail.com",
     tel: "+1 510 225 5740",
@@ -32,36 +29,14 @@ export const RESUME_DATA = {
       },
     ],
   },
-  caseStudies: [
+  results: [
     {
-      title: "Keeping live robot data collection running",
+      text: "30% less downtime on live robot data collection",
       company: "Tesla (Optimus Robotics)",
-      problem:
-        "Live robotics data captures needed every station working, and faults had to be fixed while the session ran.",
-      action:
-        "Led structured troubleshooting during live operations, isolated issues with root-cause analysis, worked with engineering, and set hardware deployment standards.",
-      result:
-        "System downtime fell by 30%, and data-ingestion performance improved by 15%.",
     },
     {
-      title: "Refreshing 100+ city computers",
+      text: "More than 100 city computers refreshed",
       company: "City of San Leandro via Robert Half",
-      problem:
-        "Municipal departments, including public-safety staff, needed their computers replaced.",
-      action:
-        "Coordinated deployment, configuration, replacement and troubleshooting for each workstation, then handed each one off to its user in person.",
-      result:
-        "Completed a hardware refresh of more than 100 computers across city departments.",
-    },
-    {
-      title: "Automating identity and device tasks",
-      company: "Renascent Technologies",
-      problem:
-        "Repetitive account, endpoint and asset-management tasks were done by hand.",
-      action:
-        "Built Okta Workflows automations and PowerShell scripts, and used Kandji to enroll Macs and deploy apps, settings and policies.",
-      result:
-        "Repetitive admin work ran automatically, and Macs were set up from managed policies.",
     },
   ],
   certifications: [
@@ -147,7 +122,7 @@ export const RESUME_DATA = {
       start: "2025",
       end: "2025",
       bullets: [
-        "Led structured troubleshooting during live robotics operations, reducing system downtime by 30%.",
+        "Led structured troubleshooting during live robotics operations, working with engineering on root causes.",
         "Improved data-ingestion performance by 15% through hardware deployment standards and documented process improvements.",
         "Trained users on hardware and software procedures.",
       ],
@@ -176,7 +151,7 @@ export const RESUME_DATA = {
       start: "2023",
       end: "2024",
       bullets: [
-        "Completed a hardware refresh of more than 100 computers across municipal departments.",
+        "Coordinated workstation deployment, configuration and user handoff across city departments.",
         "Resolved desktop, printer, scanner, driver and network issues in person, including for public-safety staff.",
       ],
     },
@@ -194,51 +169,19 @@ export const RESUME_DATA = {
         "Used Kandji to enroll and manage Macs and deploy apps, settings and policies.",
       ],
     },
-    {
-      company: "T-Mobile USA",
-      link: "https://www.t-mobile.com/",
-      badges: ["Mobile Expert"],
-      title: "Full-Time",
-      logo: "",
-      start: "2018",
-      end: "2022",
-      bullets: [
-        "Matched customers to devices and plans and handled activations, data transfers and troubleshooting.",
-        "Led Sprint and T-Mobile merger work. Winners Circle recipient.",
-      ],
-    },
-    {
-      company: "Alameda County ITD",
-      link: "https://itd.acgov.org/",
-      badges: ["Technical Specialist I"],
-      title: "Web Development Intern",
-      logo: "",
-      start: "2016",
-      end: "2017",
-      bullets: [
-        "Helped build ACPaveMyPath, a web app for high school and college students, in the county's internship program.",
-      ],
-    },
   ],
+  earlierWork:
+    "Earlier: Mobile Expert at T-Mobile USA (2018 - 2022) and Web Development Intern at Alameda County ITD (2016 - 2017).",
   skills: [
     "Okta",
-    "Okta Workflows",
     "Kandji",
     "Microsoft 365",
-    "Google Workspace",
     "Active Directory",
-    "Group Policy",
-    "Windows 11",
-    "macOS",
-    "Ubuntu / Linux",
+    "Windows, macOS and Linux",
     "Imaging and deployment",
-    "VMware",
     "PowerShell",
-    "DHCP, DNS, static IP",
-    "VLANs and managed switches",
+    "Networking (DHCP, DNS, VLANs)",
     "Robotics hardware",
-    "Teleoperation and VR stations",
-    "Conference room AV",
     "Bilingual English and Spanish",
   ],
   projects: [
@@ -247,12 +190,6 @@ export const RESUME_DATA = {
       techStack: ["Ubuntu", "Tailscale", "Networking"],
       description:
         "An Ubuntu server on a Mac mini with a Tailscale-only private network, built to work behind cellular home internet with no public IP. In progress.",
-    },
-    {
-      title: "Website and Google profile for a moving company",
-      techStack: ["Web", "Google Business Profile", "Client work"],
-      description:
-        "A phone-friendly website, Google Business Profile and review-request flow for a local moving company. Launching January 2027.",
     },
     {
       title: "iOS Shortcut - Auto-close Browser Tabs",
