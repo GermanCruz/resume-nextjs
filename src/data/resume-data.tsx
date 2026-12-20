@@ -47,12 +47,6 @@ export const RESUME_DATA = {
   ],
   education: [
     {
-      school: "Chabot College",
-      degree: "In Progress",
-      start: "2018",
-      end: "Present",
-    },
-    {
       school: "Arroyo High School",
       degree: "High School Diploma",
       start: "",
