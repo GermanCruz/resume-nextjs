@@ -10,7 +10,7 @@ import { createHash } from "crypto";
 const SCANNER =
   /bot|crawl|spider|preview|scan|proofpoint|mimecast|barracuda|safelinks|microsoft office|ms-office|outlook|headless|phantom|python|curl|wget|go-http|java\/|okhttp|axios|node-fetch|undici|slack|discord|whatsapp|telegram|linkedin|facebookexternalhit|skype|teams|feedfetcher|validator|monitor|uptime|lighthouse/i;
 
-export type HitKind = "person" | "scanner" | "self";
+export type HitKind = "person" | "scanner" | "self" | "engaged";
 
 export const CODE_RE = /^[a-z0-9-]{1,60}$/;
 
@@ -23,9 +23,11 @@ export function classify(h: Headers, self: boolean): HitKind {
   return "person";
 }
 
-export async function recordHit(code: string, h: Headers, self = false) {
+export async function recordHit(code: string, h: Headers, self = false, engaged = false) {
   if (!CODE_RE.test(code) || !process.env.BLOB_READ_WRITE_TOKEN) return;
-  const kind = classify(h, self);
+  const base = classify(h, self);
+  if (engaged && base !== "person") return;
+  const kind: HitKind = engaged ? "engaged" : base;
   const country = (h.get("x-vercel-ip-country") || "xx").toLowerCase().replace(/[^a-z]/g, "").slice(0, 2) || "xx";
   const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim();
   const visitor = createHash("sha256")
@@ -51,6 +53,7 @@ export async function recordHit(code: string, h: Headers, self = false) {
 }
 
 type CodeStats = {
+  engaged: number;
   person: number;
   scanner: number;
   self: number;
@@ -60,7 +63,7 @@ type CodeStats = {
   countries: string[];
 };
 
-const PATH_RE = /^hits\/([a-z0-9-]+)\/(\d{8}T\d{6}Z)_(person|scanner|self)_([a-z]{2})_([0-9a-f]{10})\.json$/;
+const PATH_RE = /^hits\/([a-z0-9-]+)\/(\d{8}T\d{6}Z)_(person|scanner|self|engaged)_([a-z]{2})_([0-9a-f]{10})\.json$/;
 const toIso = (s: string) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T${s.slice(9, 11)}:${s.slice(11, 13)}:${s.slice(13, 15)}Z`;
 
 export async function summarize() {
@@ -74,7 +77,7 @@ export async function summarize() {
       if (!m) continue;
       total++;
       const [, code, stamp, kind, country, visitor] = m;
-      const c = (codes[code] ||= { person: 0, scanner: 0, self: 0, visitors: 0, first: null, last: null, countries: [], _v: new Set(), _c: new Set() });
+      const c = (codes[code] ||= { engaged: 0, person: 0, scanner: 0, self: 0, visitors: 0, first: null, last: null, countries: [], _v: new Set(), _c: new Set() });
       c[kind as HitKind]++;
       if (kind === "person") {
         c._v.add(visitor);
