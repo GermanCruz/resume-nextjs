@@ -1199,7 +1199,7 @@ renderAll();
   const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
   db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
-  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const hv = s.docs.find(d => d.id === "health"); health = hv ? hv.data() : null; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();
 </script>
