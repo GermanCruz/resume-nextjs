@@ -186,6 +186,9 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
 .weeks div { flex: 1; display: grid; gap: 4px; justify-items: center; font-size: 11px; color: var(--muted); }
 .lead p { margin: 0; font-size: 15.5px; }
 .lead b { color: var(--accent); }
+.healthline { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.healthline b { color: var(--ink); font-weight: 600; }
+.healthline .ok { color: var(--good); } .healthline .bad { color: var(--bad); } .healthline .stale { color: var(--warn); }
 .weeks b { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
 </style>
 
@@ -238,6 +241,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
   </section>
 
   <section id="view-insights" class="docs" hidden>
+    <div id="health" class="healthline" hidden></div>
     <p class="muted" style="margin:0; max-width:68ch">What's working so far. A "screen" is any application that reached a recruiter screen, interview or offer. It also reads the skills in every posting you log and every job the morning sweep finds, so it can tell you what to learn next.</p>
     <div id="insights" class="stats"></div>
   </section>
@@ -271,11 +275,12 @@ const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "O
 const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
 
 let db = null, assets = null, downloads = null, sample = null;
-let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null;
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null;
 const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
 function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
 const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
-const linkOpens = (a) => Number(linkViews?.paths?.["/r/" + trackCode(a)] || 0);
+const linkStats = (a) => linkViews?.codes?.[trackCode(a)] || null;
+const linkOpens = (a) => { const c = linkStats(a); return c ? Number(c.person || 0) : Number(linkViews?.paths?.["/r/" + trackCode(a)] || 0); };
 const openedTag = (a) => linkOpens(a) ? `<span class="tag good">Resume opened${linkOpens(a) > 1 ? ` ×${linkOpens(a)}` : ""}</span>` : "";
 let view = "apps", stageFilter = null;
 let canWrite = true;
@@ -717,6 +722,22 @@ function renderInsights() {
   $("#make-plan")?.addEventListener("click", () => makePlan(gaps, stats, pool.length));
 }
 
+const JOBS = [["gmail", "Gmail sync"], ["links", "Link sync"], ["backup", "Backup"], ["market", "Market sampler"]];
+function renderHealth() {
+  const el = $("#health"); if (!el) return;
+  const jobs = health?.jobs || {};
+  if (!Object.keys(jobs).length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<b>Background jobs</b>` + JOBS.map(([k, label]) => {
+    const j = jobs[k]; if (!j) return `<span>${esc(label)}: <span class="stale">not run yet</span></span>`;
+    const ageH = j.lastRun ? (Date.now() - Date.parse(j.lastRun)) / 3600000 : 1e9;
+    const cls = j.ok === false ? "bad" : ageH > 36 ? "stale" : "ok";
+    const word = j.ok === false ? "failed" : ageH > 36 ? "late" : "OK";
+    const when = j.lastRun ? new Date(j.lastRun).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    return `<span title="${esc(j.note || "")}">${esc(label)}: <span class="${cls}">${word}</span>${when ? ` · ${esc(when)}` : ""}${j.note && j.ok === false ? ` · ${esc(String(j.note).slice(0, 80))}` : ""}</span>`;
+  }).join("");
+}
+
 function seenCard(s) {
   const rows = (s.byChannel || []).map(c => ({ k: c.k, v: pct(c.person, c.n), label: `${pct(c.person, c.n)}% · ${c.person} of ${c.n}`, color: pct(c.person, c.n) >= 25 ? "var(--good)" : "" }));
   return `<div class="card"><h3>Did a person look?</h3>
@@ -854,7 +875,7 @@ function showApp(id) {
         ${a.replyDate ? `<dt>First reply</dt><dd class="mono">${fmtDate(a.replyDate)}${a.replyDays !== undefined && a.replyDays !== "" ? ` (${esc(a.replyDays)} days)` : ""}</dd>` : ""}
       </dl></div>` : ""}
       ${!a.archived ? `<div class="section"><h3>Resume link for this application</h3>
-        <div class="material"><div style="min-width:0"><div class="v mono" style="user-select:all;font-weight:500">${esc(trackUrl(a))}</div><div class="muted" style="font-size:13px">${linkOpens(a) ? `Opened ${linkOpens(a)} time${linkOpens(a) === 1 ? "" : "s"}${linkViews?.asOf ? ` (checked ${esc(fmtDate(linkViews.asOf))})` : ""}.` : "Put this in your resume header, cover letter or application's website field. A visit means someone at this company opened it. Don't open it yourself, or it counts."}</div></div>
+        <div class="material"><div style="min-width:0"><div class="v mono" style="user-select:all;font-weight:500">${esc(trackUrl(a))}</div><div class="muted" style="font-size:13px">${linkOpens(a) ? `Opened by ${linkStats(a)?.visitors || linkOpens(a)} ${(linkStats(a)?.visitors || linkOpens(a)) === 1 ? "person" : "people"}, ${linkOpens(a)} visit${linkOpens(a) === 1 ? "" : "s"}${linkStats(a)?.first ? `, first ${esc(new Date(linkStats(a).first).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}` : ""}${linkStats(a)?.scanner ? `. Plus ${linkStats(a).scanner} automatic check${linkStats(a).scanner === 1 ? "" : "s"} by email security or link previews` : ""}${linkViews?.asOf ? ` (checked ${esc(fmtDate(linkViews.asOf))})` : ""}.` : "Put this in your resume header, cover letter or application's website field. A visit means someone at this company opened it. Don't open it yourself, or it counts."}</div></div>
         <button class="btn small" data-act="copy-link" data-url="${esc(trackUrl(a))}">Copy</button></div></div>` : ""}
       <div class="section"><h3>What you sent</h3>
         ${material("Resume", r, a.resumeId ? "Version was deleted" : "None recorded")}
@@ -1178,7 +1199,7 @@ renderAll();
   const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
   db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
-  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const hv = s.docs.find(d => d.id === "health"); health = hv ? hv.data() : null; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();
 </script>
