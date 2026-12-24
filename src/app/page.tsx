@@ -55,12 +55,14 @@ export default function Page() {
               {RESUME_DATA.openTo}
             </p>
             <div className="flex flex-wrap gap-2 pt-1 print:hidden">
-              <Button size="sm" className="h-8 gap-1.5" asChild>
-                <a href={`mailto:${RESUME_DATA.contact.email}`}>
-                  <MailIcon className="h-4 w-4" />
-                  Email me
-                </a>
-              </Button>
+              {RESUME_DATA.contact.email ? (
+                <Button size="sm" className="h-8 gap-1.5" asChild>
+                  <a href={`mailto:${RESUME_DATA.contact.email}`}>
+                    <MailIcon className="h-4 w-4" />
+                    Email me
+                  </a>
+                </Button>
+              ) : null}
               <PrintButton />
             </div>
             <div className="flex gap-x-1 pt-1 font-mono text-sm text-muted-foreground print:hidden">
