@@ -34,7 +34,9 @@ export async function recordHit(code: string, h: Headers, self = false, engaged 
     .update(`${process.env.HITS_SALT || "salt"}|${ip}|${h.get("user-agent") || ""}`)
     .digest("hex")
     .slice(0, 10);
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  // One record per visitor, kind and hour: repeat visits (or a flood) in the
+  // same hour overwrite it, which caps how much any one client can write.
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 11) + "0000Z";
   const body = JSON.stringify({
     code,
     kind,

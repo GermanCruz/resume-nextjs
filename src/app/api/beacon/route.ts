@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const { code } = JSON.parse((await req.text()) || "{}");
-    if (typeof code === "string" && CODE_RE.test(code)) await recordHit(code, headers(), false, true);
+    if (typeof code === "string" && CODE_RE.test(code)) await recordHit(code, await headers(), false, true);
   } catch {
     // ignore malformed beacons
   }
