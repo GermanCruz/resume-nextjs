@@ -14,8 +14,10 @@ export const RESUME_DATA = {
     "Open to IT support, endpoint and robotics technician roles. U.S. citizen, open to remote work and relocation.",
   avatarUrl: "https://avatars.githubusercontent.com/u/19968028?v=4",
   contact: {
-    email: "germancruz2017@gmail.com",
-    tel: "+1 510 225 5740",
+    // Set in Vercel project settings (CONTACT_EMAIL, CONTACT_TEL) so they
+    // stay off the public repository. Without them, the site hides them.
+    email: process.env.CONTACT_EMAIL ?? "",
+    tel: process.env.CONTACT_TEL ?? "",
     social: [
       {
         name: "GitHub",
