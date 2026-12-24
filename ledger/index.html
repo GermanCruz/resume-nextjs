@@ -189,6 +189,17 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
 .healthline { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .healthline b { color: var(--ink); font-weight: 600; }
 .healthline .ok { color: var(--good); } .healthline .bad { color: var(--bad); } .healthline .stale { color: var(--warn); }
+.sects { display: grid; }
+.sect { border-top: 1px solid var(--line); }
+.sect:last-child { border-bottom: 1px solid var(--line); }
+.sect > summary { list-style: none; cursor: pointer; padding: 14px 4px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
+.sect > summary::-webkit-details-marker { display: none; }
+.sect > summary::after { content: ""; grid-column: 2; grid-row: 1 / span 2; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+.sect[open] > summary::after { transform: rotate(225deg); }
+.sect > summary:hover .st { color: var(--accent); }
+.sect .st { font-family: var(--f-display); font-size: 17px; font-weight: 600; grid-column: 1; }
+.sect .teaser { grid-column: 1; color: var(--muted); font-size: 13.5px; min-width: 0; }
+.sect-body { display: grid; gap: 14px; padding: 2px 0 20px; }
 .weeks b { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
 </style>
 
@@ -242,7 +253,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
 
   <section id="view-insights" class="docs" hidden>
     <div id="health" class="healthline" hidden></div>
-    <p class="muted" style="margin:0; max-width:68ch">What's working so far. A "screen" is any application that reached a recruiter screen, interview or offer. It also reads the skills in every posting you log and every job the morning sweep finds, so it can tell you what to learn next.</p>
+    
     <div id="insights" class="stats"></div>
   </section>
 
@@ -529,6 +540,14 @@ function payBy(pool, keyFn, min = 1) {
 const payRows = (rows) => rows.map(r => ({ k: r.k, v: r.p, label: `$${r.p}/hr · ${r.n}`, color: r.p >= PAY_FLOOR ? "var(--good)" : "" }));
 const note = (t) => `<p class="muted" style="margin:0;font-size:12.5px">${t}</p>`;
 
+const OPEN_KEY = "ledger.insights.open";
+const openSects = () => { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]")); } catch (_) { return new Set(); } };
+document.addEventListener("toggle", (e) => {
+  const d = e.target; if (!(d instanceof HTMLDetailsElement) || !d.dataset.sect) return;
+  const set = openSects(); d.open ? set.add(d.dataset.sect) : set.delete(d.dataset.sect);
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...set])); } catch (_) {}
+}, true);
+
 function renderInsights() {
   const el = $("#insights");
   const real = apps.filter(a => !a.example && a.dateApplied);
@@ -603,21 +622,27 @@ function renderInsights() {
   if (avgMatch !== null) lines.push(`You already have about <b>${avgMatch}%</b> of the skills the average posting lists${bk ? `. The learnable gap you hit most is <b>${esc(bk.name)}</b> (${bk.pct}% of jobs)` : ""}.`);
   if (strengths.length) lines.push(`Lead your resume with <b>${strengths.slice(0, 3).map(s => esc(s.name)).join(", ")}</b>: they're the skills you have that show up most.`);
 
+  const seenChan = seenStats?.byChannel || [];
+  const chanPct = (i) => seenChan[i] ? pct(seenChan[i].person, seenChan[i].n) : null;
+  const teasers = {
+    working: seenChan.length >= 2 ? `Staffing agencies and Indeed apply: ${chanPct(0)}% reached a person. Career sites: ${chanPct(1)}%.` : `${hires.length} hires and ${screens.length} interviews on record.`,
+    jobs: best.length ? `${best.length} strong match${best.length === 1 ? "" : "es"} at your $${PAY_FLOOR}/hr floor${repeat.length ? `, ${repeat.length} companies hiring repeatedly` : ""}.` : "Fills in as postings get logged.",
+    skills: gaps.length ? `Learn next: ${esc(gaps[0].name)}.${avgMatch !== null ? ` You have about ${avgMatch}% of what postings ask for.` : ""}` : "Fills in as postings get logged.",
+    pay: paidPool.length ? `${pct(floorHit.length, paidPool.length)}% of jobs with posted pay reach $${PAY_FLOOR}/hr.${roleRows[0] ? ` Best-paying role type: ${esc(roleRows[0].k)}.` : ""}` : "No pay data yet.",
+    activity: `${weeks[weeks.length - 1].n} sent this week, ${real.length} in total.`,
+    breakdowns: "By source, role, pay, resume version, company type and more.",
+  };
+  const sect = (id, title, body) => `<details class="sect" data-sect="${id}"${openSects().has(id) ? " open" : ""}><summary><span class="st">${title}</span><span class="teaser">${teasers[id]}</span></summary><div class="sect-body">${body}</div></details>`;
   el.innerHTML = `
-    ${lines.length ? `<div class="card lead"><h3>The read</h3>${lines.map(l => `<p>${l}</p>`).join("")}</div>` : ""}
     <div class="statgrid">
       <div class="stat"><div class="n">${real.length}</div><div class="l">Applications</div></div>
-      <div class="stat"><div class="n">${screens.length}</div><div class="l">Reached a screen or better</div></div>
-      <div class="stat"><div class="n">${hires.length}</div><div class="l">Hires on record</div></div>
-      <div class="stat"><div class="n">${pool.length}</div><div class="l">Jobs analyzed</div></div>
+      <div class="stat"><div class="n">${screens.length}</div><div class="l">Interviews or screens</div></div>
+      <div class="stat"><div class="n">${seenStats ? pct(seenStats.person, seenStats.total) + "%" : "—"}</div><div class="l">A person engaged</div></div>
       <div class="stat"><div class="n">${paidPool.length ? pct(floorHit.length, paidPool.length) + "%" : "—"}</div><div class="l">Jobs at $${PAY_FLOOR}/hr+</div></div>
-      <div class="stat"><div class="n">${avgMatch !== null ? avgMatch + "%" : "—"}</div><div class="l">Avg skill match</div></div>
     </div>
-
-    ${seenStats ? seenCard(seenStats) : ""}
-    ${patternsCard(real)}
-    ${hiredCard(real)}
-
+    ${patternsCard(real, 4)}
+    <div class="sects">
+    ${sect("working", "What's working", `${seenStats ? seenCard(seenStats) : ""}${hiredCard(real)}
     <div class="cards">
       <div class="card"><h3>How far applications get</h3>
         ${bars(fun.map(([k, v], i) => ({ k, v, label: i ? `${v} · ${pct(v, real.length)}%` : String(v), color: i === 4 ? "var(--good)" : "" })))}
@@ -627,19 +652,28 @@ function renderInsights() {
         ${bars(mBands.map((b, i) => ({ ...b, color: i === 0 ? "var(--good)" : i === 2 ? "var(--warn)" : "" })))}
         ${note(`Share of each posting's listed skills you have, across ${matched.length} jobs that list 3 or more.`)}
       </div>
-    </div>
-
+    </div>`)}
+    ${sect("jobs", "Jobs to go after", `
     <div class="card"><h3>Best-matched jobs at your pay floor</h3>
       ${best.length ? best.map(j => `<div class="material"><div style="min-width:0"><div class="k">${j._m.pct}% match · ${esc(j.roleType)}${j._pay ? ` · up to $${Math.round(j._pay.max)}/hr` : " · pay not listed"}${placeOf(j) ? ` · ${esc(placeOf(j))}` : ""}</div><div class="v">${safeUrl(j.url) ? linkOr(j.url, `${j.role} — ${j.company}`) : esc(`${j.role} — ${j.company}`)}</div>${j._m.missing.length ? `<div class="muted" style="font-size:13px">Missing: ${esc(j._m.missing.join(", "))}</div>` : `<div class="muted" style="font-size:13px">You have every listed skill.</div>`}</div></div>`).join("") : note("Fills in as postings with skills get logged.")}
     </div>
-
+    <div class="cards">
+      <div class="card"><h3>Highest-paying jobs seen</h3>
+        ${topPaid.map(j => `<div class="brow"><span class="name" title="${esc(j.role + " — " + j.company)}">${esc(j.company)} · ${esc(j.role)}</span><span class="bar"><i style="width:${Math.round(j._pay.max / (topPaid[0]?._pay.max || 1) * 100)}%;background:var(--good)"></i></span><span class="num">$${Math.round(j._pay.max)}/hr</span></div>`).join("") || note("No pay data yet.")}
+      </div>
+      <div class="card"><h3>Companies hiring repeatedly</h3>
+        ${bars(repeat.map(([k, v]) => ({ k, v: v.n, label: `${v.n} roles${v.pay.length ? ` · $${Math.round(avg(v.pay))}/hr` : ""}` })), { empty: "No company has shown up twice yet." })}
+        ${note("Companies with 2 or more openings you've logged or seen. Worth a direct recruiter message.")}
+      </div>
+      ${rated.length ? `<div class="card"><h3>Employer ratings</h3>${bars(rated.slice(0, 10).map(a => ({ k: a.company, v: Number(a.companyRating), label: `${a.companyRating} / 5`, color: Number(a.companyRating) >= 3.5 ? "var(--good)" : Number(a.companyRating) < 3 ? "var(--warn)" : "" })))}${note("From Indeed reviews by people in IT or similar roles. Some are based on only a few reviews, so treat them as a hint.")}</div>` : ""}
+    </div>`)}
+    ${sect("skills", "Skills", `
     <div class="card"><h3>Learn next</h3>
       <p class="muted" style="margin:0;font-size:13px">Skills you don't have yet, ranked by how often they show up in the jobs you're seeing and what those jobs pay.</p>
       ${gaps.length ? gaps.map((g, i) => `<div class="material"><div style="min-width:0"><div class="k">#${i + 1} · in ${g.pct}% of jobs${g.pay !== null ? ` · avg top $${Math.round(g.pay)}/hr` : ""}${g.lift !== null && g.lift > 0.5 ? ` (+$${Math.round(g.lift)} vs average)` : ""}</div><div class="v">${esc(g.name)}</div>${g.how ? `<div class="muted" style="font-size:13px">Way in: ${esc(g.how)}</div>` : ""}</div></div>`).join("") : `<p class="muted" style="margin:0">Not enough postings yet. This fills in as the morning sweep logs jobs.</p>`}
       ${sample && gaps.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn small" id="make-plan">✨ ${plan ? "Refresh" : "Build"} my learning plan</button><span class="hint muted" id="plan-msg" style="font-size:13px"></span></div>` : ""}
       ${plan?.text ? `<div class="archive" style="max-height:none">${esc(plan.text)}</div><div class="muted" style="font-size:12.5px">Made ${esc(new Date(plan.at).toLocaleDateString())} from ${esc(plan.jobs)} jobs.</div>` : ""}
     </div>
-
     <div class="cards">
       <div class="card"><h3>Skills employers ask for</h3>
         ${asked.map(s => `<div class="brow"><span class="name" title="${esc(s.name)}">${s.have ? "✓ " : ""}${esc(s.name)}</span><span class="bar"><i style="width:${Math.round(s.n / amax * 100)}%;${s.have ? "" : "background:var(--warn)"}"></i></span><span class="num">${s.pct}%</span></div>`).join("") || '<p class="muted" style="margin:0">No postings saved yet.</p>'}
@@ -654,7 +688,11 @@ function renderInsights() {
         ${note("Skills, certs and degrees you don't have, by how many postings list them (required or preferred).")}
       </div>
     </div>
-
+    ${other.length ? `<div class="card"><h3>Other things postings mention</h3>
+      <div class="quick">${other.slice(0, 40).map(o => `<span class="tag ex">${esc(o.name)}${o.n > 1 ? ` ×${o.n}` : ""}</span>`).join("")}</div>
+      ${note("Tools and requirements from postings that aren't tracked as skills above.")}
+    </div>` : ""}`)}
+    ${sect("pay", "Pay", `
     <div class="cards">
       <div class="card"><h3>Where top pay lands</h3>
         ${bars(bandRows.map(b => ({ ...b, label: `${b.v} · ${pct(b.v, paidPool.length)}%` })), { empty: "No pay data yet." })}
@@ -672,31 +710,19 @@ function renderInsights() {
       ${indRows.length ? `<div class="card"><h3>Pay by industry</h3>${bars(payRows(indRows))}${note("Industries with 2 or more jobs. Posted pay only.")}</div>` : ""}
       ${typeRows.length ? `<div class="card"><h3>Pay by company type</h3>${bars(payRows(typeRows))}${note("Startups, established companies, public sector and staffing firms. Posted pay only.")}</div>` : ""}
       ${estApps.length ? `<div class="card"><h3>Estimated pay where none was posted</h3>${bars(PAY_BANDS.map(([k, lo, hi]) => ({ k, v: estApps.filter(a => a._payEst.max >= lo && a._payEst.max < hi).length, color: lo >= PAY_FLOOR ? "var(--good)" : "" })))}${note(`${estApps.length} applications had no posted range. ${pct(estHit, estApps.length)}% likely reach $${PAY_FLOOR}/hr. Estimates come from Indeed salaries at that company where enough people reported, otherwise BLS averages for the role in the SF–Oakland area (May 2023). Kept out of the posted-pay charts.`)}</div>` : ""}
-    </div>
-
-    <div class="cards">
-      <div class="card"><h3>Highest-paying jobs seen</h3>
-        ${topPaid.map(j => `<div class="brow"><span class="name" title="${esc(j.role + " — " + j.company)}">${esc(j.company)} · ${esc(j.role)}</span><span class="bar"><i style="width:${Math.round(j._pay.max / (topPaid[0]?._pay.max || 1) * 100)}%;background:var(--good)"></i></span><span class="num">$${Math.round(j._pay.max)}/hr</span></div>`).join("") || note("No pay data yet.")}
-      </div>
-      <div class="card"><h3>Companies hiring repeatedly</h3>
-        ${bars(repeat.map(([k, v]) => ({ k, v: v.n, label: `${v.n} roles${v.pay.length ? ` · $${Math.round(avg(v.pay))}/hr` : ""}` })), { empty: "No company has shown up twice yet." })}
-        ${note("Companies with 2 or more openings you've logged or seen. Worth a direct recruiter message.")}
-      </div>
-      ${rated.length ? `<div class="card"><h3>Employer ratings</h3>${bars(rated.slice(0, 10).map(a => ({ k: a.company, v: Number(a.companyRating), label: `${a.companyRating} / 5`, color: Number(a.companyRating) >= 3.5 ? "var(--good)" : Number(a.companyRating) < 3 ? "var(--warn)" : "" })))}${note("From Indeed reviews by people in IT or similar roles. Some are based on only a few reviews, so treat them as a hint.")}</div>` : ""}
-    </div>
-
+    </div>`)}
+    ${sect("activity", "Activity", `
     <div class="cards">
       <div class="card"><h3>Applications per week</h3><div class="weeks">${weeks.map(w => `<div><span>${w.n}</span><b style="height:${Math.round(w.n / wmax * 60)}px"></b><span>${w.label}</span></div>`).join("")}</div></div>
       ${months.length > 1 ? `<div class="card"><h3>Applications by month</h3><div class="weeks">${months.map(([k, n]) => `<div><span>${n}</span><b style="height:${Math.round(n / mmax * 60)}px"></b><span>${esc(mLabel(k))}</span></div>`).join("")}</div>${note("Includes your imported history.")}</div>` : ""}
       ${sweeps.length ? `<div class="card"><h3>Morning sweep</h3><div class="weeks">${sweeps.map(([d, v]) => `<div><span>${v.n}</span><b style="height:${Math.round(v.n / Math.max(...sweeps.map(s => s[1].n), 1) * 60)}px"></b><span>${esc(shortDate(d))}</span></div>`).join("")}</div>${note(`Jobs checked closely per run. ${shortRate}% made the shortlist.`)}</div>` : ""}
     </div>
-
     ${withReply.length ? `<div class="statgrid">
       <div class="stat"><div class="n">${Math.round(median(withReply))}</div><div class="l">Median days to a reply</div></div>
       <div class="stat"><div class="n">${Math.min(...withReply)}</div><div class="l">Fastest reply (days)</div></div>
       <div class="stat"><div class="n">${withReply.length}</div><div class="l">Replies with dates</div></div>
-    </div>` : ""}
-
+    </div>` : ""}`)}
+    ${sect("breakdowns", "Every breakdown", `
     <div class="cards">
       ${breakdown("By role type", real, roleType)}
       ${breakdown("By source", real, a => a.source)}
@@ -713,12 +739,8 @@ function renderInsights() {
          ["By interest level", a => a.interest ? `${a.interest}/5` : null],
          ["By reaching out", a => a.outreach === true ? "Reached out" : a.outreach === false ? "Didn't" : null],
         ].filter(([, f]) => real.filter(a => f(a)).length >= 2).map(([t, f, h]) => breakdown(t, real.filter(a => f(a)), f, h)).join("")}
-    </div>
-
-    ${other.length ? `<div class="card"><h3>Other things postings mention</h3>
-      <div class="quick">${other.slice(0, 40).map(o => `<span class="tag ex">${esc(o.name)}${o.n > 1 ? ` ×${o.n}` : ""}</span>`).join("")}</div>
-      ${note("Tools and requirements from postings that aren't tracked as skills above.")}
-    </div>` : ""}`;
+    </div>`)}
+    </div>`;
   $("#make-plan")?.addEventListener("click", () => makePlan(gaps, stats, pool.length));
 }
 
@@ -750,7 +772,7 @@ function seenCard(s) {
   </div>`;
 }
 
-function patternsCard(real) {
+function patternsCard(real, max = 99) {
   const done = real.filter(a => a.status !== "saved");
   if (done.length < 10) return "";
   const isAgency = (a) => /staffing|recruiter|agency/i.test(a.source || "");
@@ -776,7 +798,7 @@ function patternsCard(real) {
   const st = done.filter(a => a.companyType === "Startup"), est = done.filter(a => a.companyType === "Established" || a.companyType === "Public sector");
   if (st.length >= 5 && est.length >= 5) lines.push(`Startups: ${r(st)} reached an interview, ${st.filter(hired).length} hires. Established companies and the public sector: ${r(est)}, ${est.filter(hired).length} hires.`);
   if (!lines.length) return "";
-  return `<div class="card lead"><h3>Hidden patterns</h3>${lines.map(l => `<p>${l}</p>`).join("")}${note(`Based on ${done.length} applications, ${done.filter(gotScreen).length} interviews and ${hires.length} hires. Small numbers, so read these as strong hints, not proof. Recent applications haven't had time to play out.`)}</div>`;
+  return `<div class="card lead"><h3>What's going on</h3>${lines.slice(0, max).map(l => `<p>${l}</p>`).join("")}${note(`Based on ${done.length} applications, ${done.filter(gotScreen).length} interviews and ${hires.length} hires. Small numbers, so read these as strong hints, not proof. Recent applications haven't had time to play out.`)}</div>`;
 }
 
 function hiredCard(real) {
