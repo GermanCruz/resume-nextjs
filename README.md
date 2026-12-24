@@ -9,3 +9,16 @@ Built with Next.js and shadcn/ui, deployed on Vercel.
 # License
 
 [MIT](https://choosealicense.com/licenses/mit/)
+
+# Job Search Ledger
+
+`ledger/index.html` is the source of the Job Search Ledger page (a claude.ai artifact).
+Edit it here, open a pull request, and let CI run `node scripts/check-ledger.mjs`
+before the page is updated from this file.
+
+# Tracked resume links
+
+`/r/<code>` serves the resume and records the visit server-side (`src/lib/hits.ts`)
+in the private Vercel Blob store `resume-link-hits`. Scanners and link previews are
+counted separately from people; add `?me=1` to mark your own visit. No IPs are stored.
+`/api/link-hits?key=$HITS_KEY` returns counts per code for the ledger's nightly sync.

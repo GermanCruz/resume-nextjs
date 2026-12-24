@@ -1,0 +1,1207 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Job Search Ledger</title>
+<meta name="claude:search" content="A personal job search tracker with a pipeline of applications, saved resumes and cover letters, and an insights tab. The insights tab charts skill demand, skill match, pay by role, place and industry, and application activity, like a small job-market dashboard.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a working ledger — pipeline strip up top, one dense list of applications, a side drawer holding each application's full record. */
+:root {
+  --bg: #f2f4f6;
+  --surface: #ffffff;
+  --sunken: #e8ecf0;
+  --ink: #18222c;
+  --muted: #5b6875;
+  --line: #d3dae1;
+  --accent: #1f5fbf;
+  --accent-ink: #ffffff;
+  --accent-soft: #dfe9f8;
+  --warn: #9a5b00;
+  --warn-soft: #fbefd9;
+  --good: #1d7a4b;
+  --good-soft: #dcf1e5;
+  --bad: #b23a3a;
+  --bad-soft: #f7e1e1;
+  --neutral-soft: #e6e9ed;
+  --shadow: 0 10px 40px rgba(20, 35, 55, .18);
+  --f-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161c; --surface: #19212a; --sunken: #0d1217; --ink: #e5ebf1; --muted: #93a1af; --line: #2c3742;
+    --accent: #6ea1f0; --accent-ink: #0b1420; --accent-soft: #1c2d47;
+    --warn: #e9b05a; --warn-soft: #3a2c14; --good: #5fc690; --good-soft: #15321f; --bad: #ec8585; --bad-soft: #3c1c1e; --neutral-soft: #262f39;
+    --shadow: 0 10px 40px rgba(0,0,0,.5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #19212a; --sunken: #0d1217; --ink: #e5ebf1; --muted: #93a1af; --line: #2c3742;
+  --accent: #6ea1f0; --accent-ink: #0b1420; --accent-soft: #1c2d47;
+  --warn: #e9b05a; --warn-soft: #3a2c14; --good: #5fc690; --good-soft: #15321f; --bad: #ec8585; --bad-soft: #3c1c1e; --neutral-soft: #262f39;
+  --shadow: 0 10px 40px rgba(0,0,0,.5); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 700; }
+h2 { font-size: 20px; font-weight: 600; }
+h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.mono { font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+header.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+.tabs { display: flex; gap: 4px; background: var(--sunken); padding: 4px; border-radius: 10px; }
+.tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--bad); }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* pipeline */
+.pipeline { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.stage { padding: 12px 14px; border-right: 1px solid var(--line); cursor: pointer; background: transparent; border-top: 0; border-bottom: 0; border-left: 0; text-align: left; display: grid; gap: 2px; }
+.stage:last-child { border-right: 0; }
+.stage:hover { background: var(--sunken); }
+.stage[aria-pressed="true"] { background: var(--accent-soft); }
+.stage .n { font-family: var(--f-display); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stage .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+@media (max-width: 720px) { .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stage:nth-child(3) { border-right: 0; } .stage:nth-child(-n+3) { border-bottom: 1px solid var(--line); } }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 14px; }
+.notice strong { color: var(--warn); }
+.notice.info { background: var(--accent-soft); }
+.notice.info strong { color: var(--accent); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.toolbar .search { flex: 1 1 240px; min-width: 0; }
+input[type="text"], input[type="url"], input[type="date"], input[type="search"], select, textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
+.toolbar select { width: auto; }
+
+/* list */
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) 110px minmax(0, 1.4fr) 92px; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:last-child { border-bottom: 0; }
+.row:not(.head):hover { background: var(--sunken); }
+.row.head { cursor: default; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-block: 9px; background: var(--sunken); }
+.row .co { font-weight: 600; min-width: 0; }
+.row .co small { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.row .flags { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .row.head { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "co st" "dt dt" "mat mat"; row-gap: 4px; }
+  .row .co { grid-area: co; } .row .st { grid-area: st; justify-self: end; } .row .dt { grid-area: dt; } .row .mat { grid-area: mat; } .row .cell.loc { display: none; }
+}
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: var(--neutral-soft); color: var(--muted); }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.s-saved { color: var(--muted); }
+.pill.s-applied { background: var(--accent-soft); color: var(--accent); }
+.pill.s-screening, .pill.s-interviewing { background: var(--warn-soft); color: var(--warn); }
+.pill.s-offer, .pill.s-accepted { background: var(--good-soft); color: var(--good); }
+.pill.s-rejected { background: var(--bad-soft); color: var(--bad); }
+.pill.s-withdrawn, .pill.s-noresponse { background: var(--neutral-soft); color: var(--muted); }
+.tag { font-size: 11.5px; padding: 1px 7px; border-radius: 5px; background: var(--warn-soft); color: var(--warn); font-weight: 600; white-space: nowrap; }
+.tag.ex { background: var(--neutral-soft); color: var(--muted); }
+
+.empty { padding: 48px 20px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.empty p { margin: 0; max-width: 46ch; color: var(--muted); }
+
+/* documents */
+.docs { display: grid; gap: 22px; }
+.docgroup { display: grid; gap: 10px; }
+.doccard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: start; }
+.doccard .meta { font-size: 13.5px; color: var(--muted); }
+.doccard .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(10, 18, 28, .38); z-index: 20; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100%); background: var(--surface); z-index: 21; box-shadow: var(--shadow); display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px); }
+@media (max-width: 620px) { .drawer { padding-left: env(safe-area-inset-left, 0px); } }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.drawer-head .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.drawer-body { overflow-y: auto; padding: 18px 20px 28px; display: grid; gap: 22px; align-content: start; flex: 1; }
+.drawer-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--sunken); }
+.drawer-foot .grp { display: flex; gap: 8px; flex-wrap: wrap; }
+.section { display: grid; gap: 8px; }
+.kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .kv { grid-template-columns: minmax(0, 1fr); } .kv dd { margin-bottom: 6px; } }
+.archive { background: var(--sunken); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; max-height: 340px; overflow-y: auto; white-space: pre-wrap; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.timeline li { display: grid; grid-template-columns: 92px auto; gap: 12px; align-items: center; font-size: 14px; }
+.material { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; align-items: center; }
+.material .k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.material .v { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+
+form.grid { display: grid; gap: 14px; }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 600; }
+.field .hint { font-size: 12.5px; color: var(--muted); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 480px) { .two { grid-template-columns: minmax(0, 1fr); } }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; margin: 0; display: grid; gap: 12px; min-width: 0; }
+legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
+.warnline { font-size: 13.5px; color: var(--warn); background: var(--warn-soft); padding: 8px 10px; border-radius: 8px; }
+.errline { font-size: 13.5px; color: var(--bad); background: var(--bad-soft); padding: 8px 10px; border-radius: 8px; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 9px; font-size: 14px; z-index: 40; box-shadow: var(--shadow); }
+.statusline { font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .drawer { animation: slide .18s ease-out; } @keyframes slide { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } } }
+
+.tag.good { background: var(--good-soft); color: var(--good); }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.check input { width: auto; }
+.checks { display: grid; gap: 6px; }
+.stats { display: grid; gap: 18px; }
+.statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.stat .n { font-family: var(--f-display); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat .l { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; align-content: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.brow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 96px; gap: 10px; align-items: center; font-size: 14px; }
+.brow .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.brow .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.weeks { display: flex; align-items: flex-end; gap: 6px; }
+.weeks div { flex: 1; display: grid; gap: 4px; justify-items: center; font-size: 11px; color: var(--muted); }
+.lead p { margin: 0; font-size: 15.5px; }
+.lead b { color: var(--accent); }
+.healthline { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.healthline b { color: var(--ink); font-weight: 600; }
+.healthline .ok { color: var(--good); } .healthline .bad { color: var(--bad); } .healthline .stale { color: var(--warn); }
+.weeks b { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Job Search Ledger</h1>
+      <p>Every application with the posting archived, the exact resume and cover letter you sent, and where it stands.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tab-apps" role="tab" aria-selected="true" data-view="apps">Applications</button>
+      <button id="tab-docs" role="tab" aria-selected="false" data-view="docs">Resumes &amp; letters</button>
+      <button id="tab-insights" role="tab" aria-selected="false" data-view="insights">Insights</button>
+    </div>
+  </header>
+
+  <div id="conn" class="notice info" hidden></div>
+  <div id="followups" class="notice" hidden></div>
+  <div id="examples" class="notice info" hidden>
+    <span><strong>Example entries.</strong> These show how the ledger fills in. Remove them when you add your own.</span>
+    <button class="btn small" id="clear-examples">Remove examples</button>
+  </div>
+
+  <section id="view-apps" class="docs">
+    <div class="pipeline" id="pipeline"></div>
+    <div class="toolbar">
+      <input class="search" type="search" id="q" placeholder="Search company, role, notes, posting text…" aria-label="Search applications">
+      <select id="sort" aria-label="Sort">
+        <option value="applied-desc">Newest applied</option>
+        <option value="applied-asc">Oldest applied</option>
+        <option value="updated-desc">Recently updated</option>
+        <option value="company">Company A–Z</option>
+        <option value="pay-desc">Highest pay</option>
+        <option value="fit-desc">Best fit</option>
+      </select>
+      <label class="check"><input type="checkbox" id="minpay"> $45/hr and up</label>
+      <label class="check"><input type="checkbox" id="history"> Show history</label>
+      <button class="btn" id="export">Export CSV</button>
+      <button class="btn primary" id="add-app">+ Log application</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="view-docs" class="docs" hidden>
+    <div class="toolbar" style="justify-content: space-between">
+      <p class="muted" style="margin:0; max-width:64ch">Keep each version you send as its own entry. Attach the PDF so you can see exactly what a recruiter read, even after you edit the original.</p>
+      <button class="btn primary" id="add-doc">+ Add version</button>
+    </div>
+    <div id="doclist" class="docs"></div>
+  </section>
+
+  <section id="view-insights" class="docs" hidden>
+    <div id="health" class="healthline" hidden></div>
+    <p class="muted" style="margin:0; max-width:68ch">What's working so far. A "screen" is any application that reached a recruiter screen, interview or offer. It also reads the skills in every posting you log and every job the morning sweep finds, so it can tell you what to learn next.</p>
+    <div id="insights" class="stats"></div>
+  </section>
+
+  <p class="statusline" id="statusline">Connecting to your saved data…</p>
+</div>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog"></aside>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const STATUSES = [
+  ["saved", "Saved"], ["applied", "Applied"], ["screening", "Screening"], ["interviewing", "Interviewing"],
+  ["offer", "Offer"], ["accepted", "Accepted"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"], ["noresponse", "No response"]
+];
+const STATUS_LABEL = Object.fromEntries(STATUSES);
+const STAGES = [
+  { key: "saved", label: "Saved", match: ["saved"] },
+  { key: "applied", label: "Applied", match: ["applied"] },
+  { key: "screening", label: "Screening", match: ["screening"] },
+  { key: "interviewing", label: "Interviewing", match: ["interviewing"] },
+  { key: "offer", label: "Offers", match: ["offer", "accepted"] },
+  { key: "closed", label: "Closed", match: ["rejected", "withdrawn", "noresponse"] },
+];
+const QUICK = [["applied", "Applied"], ["screening", "Screening"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"]];
+const CALLBACK = ["screening", "interviewing", "offer", "accepted"];
+const SOURCES = ["Company site", "LinkedIn", "Indeed", "Referral", "Recruiter", "Staffing agency", "Wellfound", "Glassdoor", "Job board", "Other"];
+const PAY_FLOOR = 45;
+const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "Other (portfolio, references…)"]];
+const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
+
+let db = null, assets = null, downloads = null, sample = null;
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null;
+const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
+function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
+const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
+const linkStats = (a) => linkViews?.codes?.[trackCode(a)] || null;
+const linkOpens = (a) => { const c = linkStats(a); return c ? Number(c.person || 0) : Number(linkViews?.paths?.["/r/" + trackCode(a)] || 0); };
+const openedTag = (a) => linkOpens(a) ? `<span class="tag good">Resume opened${linkOpens(a) > 1 ? ` ×${linkOpens(a)}` : ""}</span>` : "";
+let view = "apps", stageFilter = null;
+let canWrite = true;
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => { u = String(u || "").trim(); return /^https:\/\//i.test(u) || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) ? u : ""; };
+const linkOr = (u, label) => { const s = safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(label ?? s)}</a>` : esc(u || "—"); };
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const fmtDate = (s) => { if (!s) return "—"; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+const shortDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+const daysSince = (s) => { if (!s) return null; const [y, m, d] = s.split("-").map(Number); return Math.floor((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000); };
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const docById = (id) => docs.find(d => d.id === id);
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+/* ---------- skills ---------- */
+// [name, pattern, he has it, suggested way to learn it]
+const SKILLS = [
+  ["Windows", /\bwindows\b/i, true], ["macOS", /mac ?os|\bmacs?\b|apple product/i, true], ["Linux", /\blinux\b|ubuntu|\brhel\b|red ?hat/i, true],
+  ["Active Directory", /active directory|\bAD\b/, true], ["Group Policy", /group policy|\bgpo\b/i, true], ["Microsoft 365", /microsoft 365|office 365|\bm365\b|\bo365\b|exchange online/i, true],
+  ["Google Workspace", /google workspace|g ?suite|google apps/i, true], ["Okta", /\bokta\b/i, true], ["Kandji / Iru", /kandji|\biru\b/i, true],
+  ["PowerShell", /powershell/i, true], ["VMware", /vmware|vsphere|esxi/i, true], ["DNS / DHCP", /\bdns\b|\bdhcp\b/i, true],
+  ["Switching / VLANs", /vlan|managed switch/i, true], ["Imaging / deployment", /\bimaging\b|reimag|os deployment/i, true],
+  ["Conference room AV", /audio.?visual|conference room|\bA\/V\b|video conferenc/i, true], ["Security+", /security\+|security plus/i, true],
+  ["ERP", /\berp\b/i, true], ["CCTV / access control", /cctv|access control|badge|security camera/i, true],
+  ["Barcode printers / ZPL", /barcode|\bzpl\b|label print|zebra/i, true], ["Defender / SentinelOne", /defender|sentinelone|\bedr\b/i, true],
+  ["Exchange / SharePoint", /\bexchange\b|sharepoint/i, true], ["Printers / peripherals", /printer|scanner|peripheral|copier|multifunction/i, true],
+  ["Robotics hardware", /robot/i, true], ["Spanish", /spanish|bilingual/i, true],
+  ["Intune", /intune/i, false, "Microsoft MD-102 (Endpoint Administrator)"], ["SCCM / MECM", /\bsccm\b|\bmecm\b|configuration manager/i, false, "Microsoft MD-102"],
+  ["Autopilot", /autopilot/i, false, "Microsoft MD-102"], ["Entra ID", /\bentra\b|azure ad\b|azure active directory/i, false, "Microsoft SC-300"],
+  ["Azure", /\bazure\b(?! ad\b| active directory)/i, false, "Microsoft AZ-900, then AZ-104"], ["Windows Server", /windows server|server os/i, true],
+  ["Jamf", /\bjamf\b/i, false, "Jamf 100, then Jamf 170"], ["ServiceNow", /servicenow/i, false, "ServiceNow CSA"],
+  ["Jira / Atlassian", /\bjira\b|atlassian|confluence/i, true], ["Zendesk", /zendesk/i, false, "Zendesk's free admin training"],
+  ["Ticketing / SLAs", /ticketing|ticket-based|\bslas?\b|\bitsm\b/i, true], ["ITIL", /\bitil\b/i, false, "ITIL 4 Foundation"],
+  ["CompTIA A+", /comptia a\+|\ba\+ /i, false, "CompTIA A+"], ["Network+ / CCNA", /network\+|\bccna\b|\bccnp\b/i, false, "CompTIA Network+ or Cisco CCNA"],
+  ["Cisco / Meraki", /cisco|meraki|juniper/i, false, "Cisco CCNA"], ["AWS", /\baws\b|amazon web services/i, false, "AWS Cloud Practitioner"],
+  ["Google Cloud", /\bgcp\b|google cloud/i, false, "Google Cloud Digital Leader"], ["Python", /python/i, false, "An intro Python course, then automate one IT task"],
+  ["Bash / shell", /\bbash\b|shell script|unix shell/i, false, "CompTIA Linux+ or a Bash course"], ["Terraform", /terraform/i, false, "HashiCorp Terraform Associate"],
+  ["SQL", /\bsql\b/i, false, "An intro SQL course"], ["Slack / Zoom", /\bslack\b|\bzoom\b(?! rooms?)/i, false, ""], ["Zoom Rooms", /zoom rooms?/i, false, ""],
+  ["VOIP / telephony", /voip|telephony|\bpbx\b/i, false, ""], ["Backup / storage", /\b[Bb]ackups?\b|\bNAS\b|\bSAN\b|[Ss]hared storage/, false, ""],
+  ["SOC 2 / HIPAA", /soc ?2|iso 27001|hipaa/i, false, ""], ["Test gear (scope, DMM)", /oscilloscope|\bscope\b|current probe|\bdmm\b|multimeter/i, false, ""],
+  ["Schematics", /schematic/i, false, ""], ["PCB / soldering", /\bpcb\b|solder|ipc.?6[12]0|j-std/i, false, "IPC J-STD-001"],
+  ["ROS", /\bROS\b|robot operating system/, false, "ROS 2 beginner tutorials"], ["Vehicle diagnostics", /\bCAN\b|flexray|high.voltage|ev diagnos|oem diagnostic/, false, "ASE / EV safety training"],
+  ["Data center hardware", /data ?cent(er|re)|rack and stack|racking/i, false, ""], ["Bachelor's (mentioned)", /bachelor/i, false, "Community college, then transfer"],
+];
+const SKILL_INFO = Object.fromEntries(SKILLS.map(([n, , have, how]) => [n, { have, how: how || "" }]));
+function skillsIn(text, extra) {
+  const t = String(text || "") + " " + (Array.isArray(extra) ? extra.join(", ") : "");
+  return SKILLS.filter(([, re]) => re.test(t)).map(([n]) => n);
+}
+function atsOf(url) {
+  const h = (() => { try { return new URL(url).hostname; } catch (_) { return ""; } })();
+  const map = [["myworkdayjobs", "Workday"], ["greenhouse", "Greenhouse"], ["lever.co", "Lever"], ["ashbyhq", "Ashby"], ["workable", "Workable"], ["ultipro", "UKG"], ["icims", "iCIMS"], ["paylocity", "Paylocity"], ["indeed", "Indeed"], ["linkedin", "LinkedIn"], ["smartrecruiters", "SmartRecruiters"], ["jobvite", "Jobvite"], ["bamboohr", "BambooHR"], ["governmentjobs", "GovernmentJobs"]];
+  const hit = map.find(([k]) => h.includes(k)); return hit ? hit[1] : (h ? "Other site" : "");
+}
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 2600); }
+
+/* ---------- derived values ---------- */
+function payHr(a) {
+  const s = String(a.pay || "").replace(/,/g, "");
+  if (/not listed|unlisted|n\/a/i.test(s)) return null;
+  const m = s.match(/\$\s*(\d+(?:\.\d+)?)\s*(k)?(?:\s*(?:[–—-]|to)\s*\$?\s*(\d+(?:\.\d+)?)\s*(k)?)?/i);
+  if (!m) return null;
+  const val = (n, k) => n === undefined ? null : parseFloat(n) * (k ? 1000 : 1);
+  let lo = val(m[1], m[2] || m[4]), hi = val(m[3], m[4]);
+  if (hi === null) hi = lo;
+  const toHr = (n) => n >= 1000 ? n / 2080 : n;
+  lo = toHr(lo); hi = toHr(hi);
+  return lo > 0 ? { min: Math.min(lo, hi), max: Math.max(lo, hi) } : null;
+}
+const fmtHr = (p) => p ? (Math.round(p.min) === Math.round(p.max) ? `$${Math.round(p.max)}/hr` : `$${Math.round(p.min)}–${Math.round(p.max)}/hr`) : "";
+function fitOf(a) {
+  if (a.fit !== undefined && a.fit !== null && a.fit !== "") return Number(a.fit);
+  const m = String(a.notes || "").match(/fit[^0-9]{0,4}(\d+(?:\.\d+)?)\s*\/\s*10/i);
+  return m ? Number(m[1]) : null;
+}
+function roleType(a) {
+  const r = norm(a.role + " " + (a.company || ""));
+  if (/robot|teleop|humanoid|optimus|data collection/.test(r)) return "Robotics";
+  if (/fleet|vehicle|autonom|av /.test(r + " ")) return "Autonomous vehicles";
+  if (/data center|datacenter/.test(r)) return "Data center";
+  if (/security|soc /.test(r + " ")) return "Security";
+  if (/system|sysadmin|network|engineer/.test(r)) return "IT engineer / sysadmin";
+  if (/it |support|help ?desk|desktop|technician|analyst|specialist|coordinator|operations/.test(r + " ")) return "IT support";
+  return "Other";
+}
+const gotScreen = (a) => CALLBACK.includes(a.status) || (a.history || []).some(h => CALLBACK.includes(h.status));
+function interviewTag(a) {
+  if (!a.nextInterview || a.nextInterview < today()) return "";
+  return `<span class="tag good">Interview ${a.nextInterview === today() ? "today" : shortDate(a.nextInterview)}</span>`;
+}
+function prep(raw) {
+  const a = { ...raw };
+  a._pay = payHr(a); a._payEst = !a._pay && a.payEst ? payHr({ pay: a.payEst }) : null; a._fit = fitOf(a);
+  a._skills = skillsIn(a.posting, a.skills); a._ats = a.ats || atsOf(a.url);
+  a._s = norm([a.company, a.role, a.location, a.notes, a.posting, a.reqId, a.contact, a.source, a.interviewNotes].join(" "));
+  return a;
+}
+const strip = (a) => { const o = { ...a }; for (const k of Object.keys(o)) if (k === "id" || k.startsWith("_")) delete o[k]; return o; };
+function prepMarket(raw) { const m = { ...raw }; m._pay = payHr(m); m._skills = skillsIn(m.summary, m.skills); return m; }
+
+/* ---------- rendering ---------- */
+function renderPipeline() {
+  const el = $("#pipeline");
+  el.innerHTML = STAGES.map(s => {
+    const n = apps.filter(a => !a.archived && s.match.includes(a.status)).length;
+    return `<button class="stage" data-stage="${s.key}" aria-pressed="${stageFilter === s.key}"><span class="n">${n}</span><span class="l">${s.label}</span></button>`;
+  }).join("");
+}
+
+function filteredApps() {
+  const q = norm($("#q").value);
+  let list = $("#history").checked ? apps.slice() : apps.filter(a => !a.archived);
+  if (stageFilter) { const st = STAGES.find(s => s.key === stageFilter); list = list.filter(a => st.match.includes(a.status)); }
+  if ($("#minpay").checked) list = list.filter(a => { const p = a._pay || a._payEst; return p && p.max >= PAY_FLOOR; });
+  if (q) list = list.filter(a => a._s.includes(q));
+  const sort = $("#sort").value;
+  const key = (a) => a.dateApplied || "";
+  if (sort === "applied-desc") list.sort((a, b) => key(b).localeCompare(key(a)));
+  if (sort === "applied-asc") list.sort((a, b) => (key(a) || "9999").localeCompare(key(b) || "9999"));
+  if (sort === "updated-desc") list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (sort === "company") list.sort((a, b) => (a.company || "").localeCompare(b.company || ""));
+  if (sort === "pay-desc") list.sort((a, b) => ((b._pay || b._payEst)?.max ?? -1) - ((a._pay || a._payEst)?.max ?? -1));
+  if (sort === "fit-desc") list.sort((a, b) => (b._fit ?? -1) - (a._fit ?? -1));
+  return list;
+}
+
+function renderList() {
+  const el = $("#list");
+  if (!apps.length) {
+    el.innerHTML = `<div class="empty"><h2>No applications logged yet</h2><p>Log each job as you apply. Paste the posting text in too, so you still have it after the listing comes down.</p>${canWrite ? '<button class="btn primary" data-act="add">+ Log your first application</button>' : ''}</div>`;
+    return;
+  }
+  const list = filteredApps();
+  const head = `<div class="row head"><span>Company &amp; role</span><span>Location</span><span>Applied</span><span>Resume / cover letter</span><span>Status</span></div>`;
+  if (!list.length) { el.innerHTML = head + `<div class="empty"><p>No applications match this filter.</p></div>`; return; }
+  el.innerHTML = head + list.map(a => {
+    const r = docById(a.resumeId), c = docById(a.coverId);
+    const cover = a.coverMode === "custom" ? "Custom letter" : a.coverMode === "none" || !a.coverMode ? "No letter" : (c ? c.name : "Missing version");
+    const extra = (a.extraIds || []).length ? ` <span class="muted">· +${a.extraIds.length}</span>` : "";
+    const meta = [a.role, a._pay ? fmtHr(a._pay) : a._payEst ? `≈${fmtHr(a._payEst)} est.` : "", a._fit !== null ? `fit ${a._fit}/10` : ""].filter(Boolean).map(esc).join(" · ");
+    return `<div class="row" tabindex="0" data-id="${esc(a.id)}">
+      <div class="co">${esc(a.company)} ${a.archived ? '<span class="tag ex">History</span>' : ""}${a.example ? '<span class="tag ex">Example</span>' : ''}<small>${meta}</small></div>
+      <div class="cell loc">${esc(a.location || "—")}</div>
+      <div class="cell dt mono">${a.dateApplied ? fmtDate(a.dateApplied) : '<span class="muted">Not yet</span>'}</div>
+      <div class="cell mat">${esc(r ? r.name : (a.resumeId ? "Missing version" : "No resume"))} <span class="muted">·</span> ${esc(cover)}${extra}</div>
+      <div class="st flags"><span class="pill s-${esc(a.status)}">${esc(STATUS_LABEL[a.status] || a.status)}</span>${interviewTag(a)}${openedTag(a)}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderMomentum() {
+  const el = $("#followups");
+  const real = apps.filter(a => !a.example && !a.archived && a.dateApplied);
+  if (!real.length) { el.hidden = true; return; }
+  const week = real.filter(a => { const d = daysSince(a.dateApplied); return d !== null && d >= 0 && d < 7; }).length;
+  const todayN = real.filter(a => a.dateApplied === today()).length;
+  const upcoming = apps.filter(a => a.nextInterview && a.nextInterview >= today()).sort((x, y) => x.nextInterview.localeCompare(y.nextInterview))[0];
+  el.hidden = false;
+  el.className = "notice info";
+  el.innerHTML = `<span><strong>${week} application${week === 1 ? "" : "s"} sent this week${todayN ? ` (${todayN} today)` : ""}.</strong> ${real.length} total. Keep the streak going.${upcoming ? ` Next interview: ${esc(upcoming.company)}, ${esc(shortDate(upcoming.nextInterview))}.` : ""}</span>`;
+}
+
+function renderDocs() {
+  const el = $("#doclist");
+  if (!docs.length) {
+    el.innerHTML = `<div class="list"><div class="empty"><h2>No resumes or cover letters yet</h2><p>Add each version you send, like "Resume v3 – Product" or "Cover letter – fintech". Applications then point at the exact version.</p>${canWrite ? '<button class="btn primary" data-act="add-doc">+ Add your first version</button>' : ''}</div></div>`;
+    return;
+  }
+  const groups = [["resume", "Resumes"], ["cover", "Cover letters"], ["other", "Other documents"]];
+  el.innerHTML = groups.map(([kind, label]) => {
+    const items = docs.filter(d => (d.kind || "other") === kind).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (!items.length) return "";
+    return `<div class="docgroup"><h3>${label}</h3>${items.map(d => {
+      const used = apps.filter(a => a.resumeId === d.id || (a.coverMode === "doc" && a.coverId === d.id) || (a.extraIds || []).includes(d.id));
+      const f = safeUrl(d.fileUrl), l = safeUrl(d.link);
+      return `<div class="doccard">
+        <div style="min-width:0"><div style="font-weight:600">${esc(d.name)} ${d.example ? '<span class="tag ex">Example</span>' : ''}</div>
+        <div class="meta">Added ${fmtDate(d.dateAdded)} · Used in ${used.length} application${used.length === 1 ? "" : "s"}${d.fileName ? ` · <span class="mono">${esc(d.fileName)}</span>` : ""}</div>
+        ${d.notes ? `<div class="meta" style="margin-top:4px">${esc(d.notes)}</div>` : ""}</div>
+        <div class="actions">${f ? `<a class="btn small" href="${esc(f)}" target="_blank" rel="noopener noreferrer">Open file</a>` : ""}${l ? `<a class="btn small" href="${esc(l)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}${canWrite ? `<button class="btn small" data-edit-doc="${esc(d.id)}">Edit</button>` : ""}</div>
+      </div>`;
+    }).join("")}</div>`;
+  }).join("");
+}
+
+function breakdown(title, real, keyFn, hint) {
+  const m = new Map();
+  for (const a of real) { const k = keyFn(a) || "Not recorded"; const v = m.get(k) || { n: 0, s: 0 }; v.n++; if (gotScreen(a)) v.s++; m.set(k, v); }
+  const rows = [...m.entries()].sort((x, y) => y[1].s - x[1].s || y[1].n - x[1].n).slice(0, 8);
+  const max = Math.max(...rows.map(r => r[1].n), 1);
+  return `<div class="card"><h3>${esc(title)}</h3>${hint ? `<p class="muted" style="margin:0;font-size:13px">${esc(hint)}</p>` : ""}
+    ${rows.map(([k, v]) => `<div class="brow"><span class="name" title="${esc(k)}">${esc(k)}</span><span class="bar"><i style="width:${Math.round(v.n / max * 100)}%"></i></span><span class="num">${v.n}${v.s ? ` · ${v.s} screen${v.s === 1 ? "" : "s"}` : ""}</span></div>`).join("")}</div>`;
+}
+
+function jobPool() {
+  // Every job we know about: logged applications with a posting, plus jobs the morning sweep saw.
+  const key = (x) => norm(x.company) + "|" + norm(x.role);
+  const seen = new Set(); const pool = [];
+  const add = (x, extra) => pool.push({ company: x.company, role: x.role, location: x.location || "", workMode: x.workMode || "", industry: x.industry || "", companyType: x.companyType || "", url: x.url || "", _pay: x._pay, _skills: x._skills, _raw: Array.isArray(x.skills) ? x.skills : [], ...extra });
+  for (const a of apps) if (!a.example && (a.posting || a.skills?.length)) { seen.add(key(a)); add(a, { roleType: roleType(a), date: a.dateApplied || a.lastStatusDate || "", from: "ledger", shortlisted: true, fit: a._fit }); }
+  for (const m of market) if (!seen.has(key(m))) { seen.add(key(m)); add(m, { roleType: m.roleType || roleType(m), date: m.date || "", from: "sweep", shortlisted: !!m.shortlisted, fit: null }); }
+  return pool;
+}
+const avg = (xs) => xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
+const median = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+const pct = (n, d) => d ? Math.round(n / d * 100) : 0;
+const BAY = /san francisco|\bsf\b|oakland|san jose|bay area|san mateo|foster city|hayward|san leandro|san lorenzo|fremont|palo alto|mountain view|sunnyvale|santa clara|redwood city|menlo park|berkeley|emeryville|san carlos|alameda|contra costa|union city|milpitas|burlingame|san bruno|richmond, ca|walnut creek|pleasanton|livermore|dublin, ca|concord|cupertino|newark, ca/i;
+const placeOf = (j) => /remote/i.test(j.location + " " + j.workMode) ? "Remote (U.S.)" : !j.location ? null : BAY.test(j.location) ? "Bay Area" : /, ?ca\b|california/i.test(j.location) ? "Rest of California" : "Elsewhere in the U.S.";
+const PAY_BANDS = [["Under $35/hr", 0, 35], ["$35–45/hr", 35, PAY_FLOOR], ["$45–55/hr", PAY_FLOOR, 55], ["$55–70/hr", 55, 70], ["$70+/hr", 70, 1e9]];
+function matchOf(j) {
+  const s = j._skills.filter(n => n !== "Spanish");
+  if (s.length < 3) return null;
+  const have = s.filter(n => SKILL_INFO[n]?.have);
+  return { pct: pct(have.length, s.length), missing: s.filter(n => !SKILL_INFO[n]?.have), n: s.length };
+}
+function skillStats(pool) {
+  const paid = pool.filter(j => j._pay);
+  const base = avg(paid.map(j => j._pay.max));
+  return SKILLS.map(([n]) => {
+    const jobs = pool.filter(j => j._skills.includes(n));
+    const p = avg(jobs.filter(j => j._pay).map(j => j._pay.max));
+    return { name: n, have: SKILL_INFO[n].have, how: SKILL_INFO[n].how, n: jobs.length, pct: pool.length ? Math.round(jobs.length / pool.length * 100) : 0, pay: p, lift: p !== null && base !== null ? p - base : null };
+  }).filter(s => s.n > 0);
+}
+function untracked(pool) {
+  const m = new Map();
+  for (const j of pool) for (const raw of j._raw) {
+    const s = String(raw || "").trim(); if (!s || SKILLS.some(([, re]) => re.test(s))) continue;
+    const k = s.toLowerCase(); const v = m.get(k) || { name: s, n: 0 }; v.n++; m.set(k, v);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+}
+function bars(rows, opt = {}) {
+  // rows: [{k, v, label, color}]
+  const max = Math.max(...rows.map(r => r.v), 1);
+  return rows.map(r => `<div class="brow"><span class="name" title="${esc(r.k)}">${esc(r.k)}</span><span class="bar"><i style="width:${Math.round(r.v / max * 100)}%;${r.color ? `background:${r.color}` : ""}"></i></span><span class="num">${esc(r.label ?? r.v)}</span></div>`).join("") || `<p class="muted" style="margin:0">${esc(opt.empty || "Not enough data yet.")}</p>`;
+}
+function payBy(pool, keyFn, min = 1) {
+  const m = new Map();
+  for (const j of pool) { if (!j._pay) continue; const k = keyFn(j); if (!k) continue; const v = m.get(k) || []; v.push(j._pay.max); m.set(k, v); }
+  return [...m.entries()].filter(([, v]) => v.length >= min).map(([k, v]) => ({ k, n: v.length, p: Math.round(avg(v)), hit: v.filter(x => x >= PAY_FLOOR).length })).sort((a, b) => b.p - a.p);
+}
+const payRows = (rows) => rows.map(r => ({ k: r.k, v: r.p, label: `$${r.p}/hr · ${r.n}`, color: r.p >= PAY_FLOOR ? "var(--good)" : "" }));
+const note = (t) => `<p class="muted" style="margin:0;font-size:12.5px">${t}</p>`;
+
+function renderInsights() {
+  const el = $("#insights");
+  const real = apps.filter(a => !a.example && a.dateApplied);
+  const pool = jobPool();
+  if (!real.length && !pool.length) { el.innerHTML = `<div class="list"><div class="empty"><p>Insights appear once you've logged a few applications.</p></div></div>`; return; }
+  const reached = (a, sts) => sts.includes(a.status) || (a.history || []).some(h => sts.includes(h.status));
+  const screens = real.filter(gotScreen);
+  const hires = real.filter(a => reached(a, ["accepted"]));
+  const paidPool = pool.filter(j => j._pay);
+  const floorHit = paidPool.filter(j => j._pay.max >= PAY_FLOOR);
+  const payBand = (a) => !a._pay ? "Pay not listed" : a._pay.max >= 60 ? "$60+/hr" : a._pay.max >= PAY_FLOOR ? "$45–60/hr" : "Under $45/hr";
+
+  // skills
+  const stats = skillStats(pool);
+  const asked = stats.slice().sort((a, b) => b.n - a.n).slice(0, 14);
+  const amax = Math.max(...asked.map(s => s.n), 1);
+  const gaps = stats.filter(s => !s.have && s.n >= 2 && s.how && s.name !== "Bachelor's (mentioned)")
+    .map(s => ({ ...s, score: s.n * (s.pay ?? 40) })).sort((a, b) => b.score - a.score).slice(0, 5);
+  const strengths = stats.filter(s => s.have && s.name !== "Spanish").sort((a, b) => b.n - a.n).slice(0, 8);
+  const blockers = stats.filter(s => !s.have).sort((a, b) => b.n - a.n).slice(0, 8);
+  const other = untracked(pool);
+
+  // match
+  const matched = pool.map(j => ({ ...j, _m: matchOf(j) })).filter(j => j._m);
+  const mBands = [["75–100% match", 75, 101], ["50–74% match", 50, 75], ["Under 50%", 0, 50]].map(([k, lo, hi]) => ({ k, v: matched.filter(j => j._m.pct >= lo && j._m.pct < hi).length }));
+  const avgMatch = matched.length ? Math.round(avg(matched.map(j => j._m.pct))) : null;
+  const best = matched.filter(j => !j._pay || j._pay.max >= PAY_FLOOR).sort((a, b) => b._m.pct - a._m.pct || (b._pay?.max ?? 0) - (a._pay?.max ?? 0)).slice(0, 6);
+
+  // pay
+  const bandRows = PAY_BANDS.map(([k, lo, hi]) => ({ k, v: paidPool.filter(j => j._pay.max >= lo && j._pay.max < hi).length, color: lo >= PAY_FLOOR ? "var(--good)" : "" }));
+  const roleRows = payBy(pool, j => j.roleType);
+  const modeRows = payBy(pool, j => j.workMode || (/remote/i.test(j.location) ? "Remote" : ""));
+  const placeRows = payBy(pool, placeOf);
+  const indRows = payBy(pool, j => j.industry, 2);
+  const typeRows = payBy(pool, j => j.companyType, 2);
+  const estApps = real.filter(a => a._payEst);
+  const estHit = estApps.filter(a => a._payEst.max >= PAY_FLOOR).length;
+  const rated = [...new Map(apps.filter(a => !a.example && Number(a.companyRating) > 0).map(a => [a.company, a])).values()].sort((x, y) => Number(y.companyRating) - Number(x.companyRating));
+  const since = market.map(m => m.date).filter(Boolean).sort()[0];
+  const topPaid = paidPool.slice().sort((a, b) => b._pay.max - a._pay.max).slice(0, 5);
+
+  // who's hiring
+  const coMap = new Map(); for (const j of pool) { const k = j.company; if (!k) continue; const v = coMap.get(k) || { n: 0, pay: [] }; v.n++; if (j._pay) v.pay.push(j._pay.max); coMap.set(k, v); }
+  const repeat = [...coMap.entries()].filter(([, v]) => v.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+
+  // funnel (progress only)
+  const fun = [["Applied", real.length], ["Recruiter screen", real.filter(a => reached(a, ["screening", "interviewing", "offer", "accepted"])).length],
+    ["Interview", real.filter(a => reached(a, ["interviewing", "offer", "accepted"])).length], ["Offer", real.filter(a => reached(a, ["offer", "accepted"])).length], ["Hired", hires.length]];
+
+  // activity
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) { const n = real.filter(a => { const d = daysSince(a.dateApplied); return d !== null && d >= i * 7 && d < (i + 1) * 7; }).length; weeks.push({ n, label: i === 0 ? "This wk" : `${i}w ago` }); }
+  const wmax = Math.max(...weeks.map(w => w.n), 1);
+  const monthsM = new Map(); for (const a of real) { const k = a.dateApplied.slice(0, 7); monthsM.set(k, (monthsM.get(k) || 0) + 1); }
+  const months = [...monthsM.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
+  const mmax = Math.max(...months.map(m => m[1]), 1);
+  const mLabel = (k) => { const [y, m] = k.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "short", year: "2-digit" }); };
+  const sweepDays = new Map(); for (const m of market) if (m.date) { const v = sweepDays.get(m.date) || { n: 0, s: 0 }; v.n++; if (m.shortlisted) v.s++; sweepDays.set(m.date, v); }
+  const sweeps = [...sweepDays.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-10);
+  const shortRate = pct(market.filter(m => m.shortlisted).length, market.length);
+
+  const withReply = real.filter(a => a.replyDays !== undefined && a.replyDays !== "" && !isNaN(Number(a.replyDays))).map(a => Number(a.replyDays));
+
+  // headline
+  const chan = (xs) => { const m = new Map(); xs.forEach(a => { const k = a.source || "Not recorded"; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((x, y) => y[1] - x[1]); };
+  const hc = chan(hires), sc = chan(screens);
+  const lines = [];
+  if (hc.length) { const [k, n] = hc[0]; const tot = real.filter(a => (a.source || "Not recorded") === k).length; lines.push(`<b>${esc(k)}</b> is your best channel: ${n} of your ${hires.length} hires came from it${tot ? ` (${n} of ${tot} applications)` : ""}.`); }
+  else if (sc.length) lines.push(`<b>${esc(sc[0][0])}</b> has given you the most recruiter screens (${sc[0][1]}).`);
+  if (paidPool.length) lines.push(`<b>${pct(floorHit.length, paidPool.length)}%</b> of the ${paidPool.length} jobs with posted pay reach $${PAY_FLOOR}/hr${roleRows[0] ? `. <b>${esc(roleRows[0].k)}</b> pays best, averaging $${roleRows[0].p}/hr at the top` : ""}.`);
+  const bk = blockers.find(b => b.how);
+  if (avgMatch !== null) lines.push(`You already have about <b>${avgMatch}%</b> of the skills the average posting lists${bk ? `. The learnable gap you hit most is <b>${esc(bk.name)}</b> (${bk.pct}% of jobs)` : ""}.`);
+  if (strengths.length) lines.push(`Lead your resume with <b>${strengths.slice(0, 3).map(s => esc(s.name)).join(", ")}</b>: they're the skills you have that show up most.`);
+
+  el.innerHTML = `
+    ${lines.length ? `<div class="card lead"><h3>The read</h3>${lines.map(l => `<p>${l}</p>`).join("")}</div>` : ""}
+    <div class="statgrid">
+      <div class="stat"><div class="n">${real.length}</div><div class="l">Applications</div></div>
+      <div class="stat"><div class="n">${screens.length}</div><div class="l">Reached a screen or better</div></div>
+      <div class="stat"><div class="n">${hires.length}</div><div class="l">Hires on record</div></div>
+      <div class="stat"><div class="n">${pool.length}</div><div class="l">Jobs analyzed</div></div>
+      <div class="stat"><div class="n">${paidPool.length ? pct(floorHit.length, paidPool.length) + "%" : "—"}</div><div class="l">Jobs at $${PAY_FLOOR}/hr+</div></div>
+      <div class="stat"><div class="n">${avgMatch !== null ? avgMatch + "%" : "—"}</div><div class="l">Avg skill match</div></div>
+    </div>
+
+    ${seenStats ? seenCard(seenStats) : ""}
+    ${patternsCard(real)}
+    ${hiredCard(real)}
+
+    <div class="cards">
+      <div class="card"><h3>How far applications get</h3>
+        ${bars(fun.map(([k, v], i) => ({ k, v, label: i ? `${v} · ${pct(v, real.length)}%` : String(v), color: i === 4 ? "var(--good)" : "" })))}
+        ${note("Counts every application that reached each step, including ones that later closed.")}
+      </div>
+      <div class="card"><h3>Your skill match</h3>
+        ${bars(mBands.map((b, i) => ({ ...b, color: i === 0 ? "var(--good)" : i === 2 ? "var(--warn)" : "" })))}
+        ${note(`Share of each posting's listed skills you have, across ${matched.length} jobs that list 3 or more.`)}
+      </div>
+    </div>
+
+    <div class="card"><h3>Best-matched jobs at your pay floor</h3>
+      ${best.length ? best.map(j => `<div class="material"><div style="min-width:0"><div class="k">${j._m.pct}% match · ${esc(j.roleType)}${j._pay ? ` · up to $${Math.round(j._pay.max)}/hr` : " · pay not listed"}${placeOf(j) ? ` · ${esc(placeOf(j))}` : ""}</div><div class="v">${safeUrl(j.url) ? linkOr(j.url, `${j.role} — ${j.company}`) : esc(`${j.role} — ${j.company}`)}</div>${j._m.missing.length ? `<div class="muted" style="font-size:13px">Missing: ${esc(j._m.missing.join(", "))}</div>` : `<div class="muted" style="font-size:13px">You have every listed skill.</div>`}</div></div>`).join("") : note("Fills in as postings with skills get logged.")}
+    </div>
+
+    <div class="card"><h3>Learn next</h3>
+      <p class="muted" style="margin:0;font-size:13px">Skills you don't have yet, ranked by how often they show up in the jobs you're seeing and what those jobs pay.</p>
+      ${gaps.length ? gaps.map((g, i) => `<div class="material"><div style="min-width:0"><div class="k">#${i + 1} · in ${g.pct}% of jobs${g.pay !== null ? ` · avg top $${Math.round(g.pay)}/hr` : ""}${g.lift !== null && g.lift > 0.5 ? ` (+$${Math.round(g.lift)} vs average)` : ""}</div><div class="v">${esc(g.name)}</div>${g.how ? `<div class="muted" style="font-size:13px">Way in: ${esc(g.how)}</div>` : ""}</div></div>`).join("") : `<p class="muted" style="margin:0">Not enough postings yet. This fills in as the morning sweep logs jobs.</p>`}
+      ${sample && gaps.length ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn small" id="make-plan">✨ ${plan ? "Refresh" : "Build"} my learning plan</button><span class="hint muted" id="plan-msg" style="font-size:13px"></span></div>` : ""}
+      ${plan?.text ? `<div class="archive" style="max-height:none">${esc(plan.text)}</div><div class="muted" style="font-size:12.5px">Made ${esc(new Date(plan.at).toLocaleDateString())} from ${esc(plan.jobs)} jobs.</div>` : ""}
+    </div>
+
+    <div class="cards">
+      <div class="card"><h3>Skills employers ask for</h3>
+        ${asked.map(s => `<div class="brow"><span class="name" title="${esc(s.name)}">${s.have ? "✓ " : ""}${esc(s.name)}</span><span class="bar"><i style="width:${Math.round(s.n / amax * 100)}%;${s.have ? "" : "background:var(--warn)"}"></i></span><span class="num">${s.pct}%</span></div>`).join("") || '<p class="muted" style="margin:0">No postings saved yet.</p>'}
+        ${note("✓ = you have it. Orange = a gap.")}
+      </div>
+      <div class="card"><h3>Your strongest selling points</h3>
+        ${bars(strengths.map(s => ({ k: s.name, v: s.n, label: `${s.pct}%${s.pay !== null ? ` · $${Math.round(s.pay)}/hr` : ""}`, color: "var(--good)" })), { empty: "No postings saved yet." })}
+        ${note("Skills you have, by how many jobs ask for them, with those jobs' average top pay. Put these first on resumes.")}
+      </div>
+      <div class="card"><h3>Requirements you hit most</h3>
+        ${bars(blockers.map(s => ({ k: s.name, v: s.n, label: `${s.n} job${s.n === 1 ? "" : "s"}`, color: "var(--warn)" })), { empty: "No gaps found yet." })}
+        ${note("Skills, certs and degrees you don't have, by how many postings list them (required or preferred).")}
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><h3>Where top pay lands</h3>
+        ${bars(bandRows.map(b => ({ ...b, label: `${b.v} · ${pct(b.v, paidPool.length)}%` })), { empty: "No pay data yet." })}
+        ${note(`Top of each posted range, ${paidPool.length} jobs. Green = at or above your $${PAY_FLOOR}/hr floor.`)}
+      </div>
+      <div class="card"><h3>Pay by role type</h3>
+        ${bars(payRows(roleRows), { empty: "No pay data yet." })}
+        ${note(`Average top of range. ${market.length ? `${market.length} jobs logged by the morning sweep${since ? ` since ${esc(fmtDate(since))}` : ""}.` : ""}`)}
+      </div>
+      <div class="card"><h3>Pay by place</h3>
+        ${bars(payRows(placeRows), { empty: "No location data yet." })}
+        ${modeRows.length ? `<div class="k muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:4px">By work mode</div>${bars(payRows(modeRows))}` : ""}
+        ${note("Relocation roles: weigh the pay against rent where the job is.")}
+      </div>
+      ${indRows.length ? `<div class="card"><h3>Pay by industry</h3>${bars(payRows(indRows))}${note("Industries with 2 or more jobs. Posted pay only.")}</div>` : ""}
+      ${typeRows.length ? `<div class="card"><h3>Pay by company type</h3>${bars(payRows(typeRows))}${note("Startups, established companies, public sector and staffing firms. Posted pay only.")}</div>` : ""}
+      ${estApps.length ? `<div class="card"><h3>Estimated pay where none was posted</h3>${bars(PAY_BANDS.map(([k, lo, hi]) => ({ k, v: estApps.filter(a => a._payEst.max >= lo && a._payEst.max < hi).length, color: lo >= PAY_FLOOR ? "var(--good)" : "" })))}${note(`${estApps.length} applications had no posted range. ${pct(estHit, estApps.length)}% likely reach $${PAY_FLOOR}/hr. Estimates come from Indeed salaries at that company where enough people reported, otherwise BLS averages for the role in the SF–Oakland area (May 2023). Kept out of the posted-pay charts.`)}</div>` : ""}
+    </div>
+
+    <div class="cards">
+      <div class="card"><h3>Highest-paying jobs seen</h3>
+        ${topPaid.map(j => `<div class="brow"><span class="name" title="${esc(j.role + " — " + j.company)}">${esc(j.company)} · ${esc(j.role)}</span><span class="bar"><i style="width:${Math.round(j._pay.max / (topPaid[0]?._pay.max || 1) * 100)}%;background:var(--good)"></i></span><span class="num">$${Math.round(j._pay.max)}/hr</span></div>`).join("") || note("No pay data yet.")}
+      </div>
+      <div class="card"><h3>Companies hiring repeatedly</h3>
+        ${bars(repeat.map(([k, v]) => ({ k, v: v.n, label: `${v.n} roles${v.pay.length ? ` · $${Math.round(avg(v.pay))}/hr` : ""}` })), { empty: "No company has shown up twice yet." })}
+        ${note("Companies with 2 or more openings you've logged or seen. Worth a direct recruiter message.")}
+      </div>
+      ${rated.length ? `<div class="card"><h3>Employer ratings</h3>${bars(rated.slice(0, 10).map(a => ({ k: a.company, v: Number(a.companyRating), label: `${a.companyRating} / 5`, color: Number(a.companyRating) >= 3.5 ? "var(--good)" : Number(a.companyRating) < 3 ? "var(--warn)" : "" })))}${note("From Indeed reviews by people in IT or similar roles. Some are based on only a few reviews, so treat them as a hint.")}</div>` : ""}
+    </div>
+
+    <div class="cards">
+      <div class="card"><h3>Applications per week</h3><div class="weeks">${weeks.map(w => `<div><span>${w.n}</span><b style="height:${Math.round(w.n / wmax * 60)}px"></b><span>${w.label}</span></div>`).join("")}</div></div>
+      ${months.length > 1 ? `<div class="card"><h3>Applications by month</h3><div class="weeks">${months.map(([k, n]) => `<div><span>${n}</span><b style="height:${Math.round(n / mmax * 60)}px"></b><span>${esc(mLabel(k))}</span></div>`).join("")}</div>${note("Includes your imported history.")}</div>` : ""}
+      ${sweeps.length ? `<div class="card"><h3>Morning sweep</h3><div class="weeks">${sweeps.map(([d, v]) => `<div><span>${v.n}</span><b style="height:${Math.round(v.n / Math.max(...sweeps.map(s => s[1].n), 1) * 60)}px"></b><span>${esc(shortDate(d))}</span></div>`).join("")}</div>${note(`Jobs checked closely per run. ${shortRate}% made the shortlist.`)}</div>` : ""}
+    </div>
+
+    ${withReply.length ? `<div class="statgrid">
+      <div class="stat"><div class="n">${Math.round(median(withReply))}</div><div class="l">Median days to a reply</div></div>
+      <div class="stat"><div class="n">${Math.min(...withReply)}</div><div class="l">Fastest reply (days)</div></div>
+      <div class="stat"><div class="n">${withReply.length}</div><div class="l">Replies with dates</div></div>
+    </div>` : ""}
+
+    <div class="cards">
+      ${breakdown("By role type", real, roleType)}
+      ${breakdown("By source", real, a => a.source)}
+      ${breakdown("By pay", real, payBand)}
+      ${breakdown("By resume version", real, a => docById(a.resumeId)?.name, "Attach the resume you sent to each application to see which versions get screens.")}
+      ${[["By hiring site", a => a._ats],
+         ["By industry", a => a.industry],
+         ["By company type", a => a.companyType],
+         ["By company size", a => a.companySize],
+         ["By where", a => placeOf(a)],
+         ["By work mode", a => a.workMode],
+         ["By how fast you applied", a => { if (!a.postedDate) return null; const d = (Date.parse(a.dateApplied) - Date.parse(a.postedDate)) / 86400000; return d <= 2 ? "Within 2 days" : d <= 7 ? "3–7 days" : "8+ days"; }, "Days between the posting going up and you applying."],
+         ["By fit score", a => a._fit === null ? null : a._fit >= 8 ? "8–10" : a._fit >= 6 ? "6–7" : "Under 6"],
+         ["By interest level", a => a.interest ? `${a.interest}/5` : null],
+         ["By reaching out", a => a.outreach === true ? "Reached out" : a.outreach === false ? "Didn't" : null],
+        ].filter(([, f]) => real.filter(a => f(a)).length >= 2).map(([t, f, h]) => breakdown(t, real.filter(a => f(a)), f, h)).join("")}
+    </div>
+
+    ${other.length ? `<div class="card"><h3>Other things postings mention</h3>
+      <div class="quick">${other.slice(0, 40).map(o => `<span class="tag ex">${esc(o.name)}${o.n > 1 ? ` ×${o.n}` : ""}</span>`).join("")}</div>
+      ${note("Tools and requirements from postings that aren't tracked as skills above.")}
+    </div>` : ""}`;
+  $("#make-plan")?.addEventListener("click", () => makePlan(gaps, stats, pool.length));
+}
+
+const JOBS = [["gmail", "Gmail sync"], ["links", "Link sync"], ["backup", "Backup"], ["market", "Market sampler"]];
+function renderHealth() {
+  const el = $("#health"); if (!el) return;
+  const jobs = health?.jobs || {};
+  if (!Object.keys(jobs).length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<b>Background jobs</b>` + JOBS.map(([k, label]) => {
+    const j = jobs[k]; if (!j) return `<span>${esc(label)}: <span class="stale">not run yet</span></span>`;
+    const ageH = j.lastRun ? (Date.now() - Date.parse(j.lastRun)) / 3600000 : 1e9;
+    const cls = j.ok === false ? "bad" : ageH > 36 ? "stale" : "ok";
+    const word = j.ok === false ? "failed" : ageH > 36 ? "late" : "OK";
+    const when = j.lastRun ? new Date(j.lastRun).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    return `<span title="${esc(j.note || "")}">${esc(label)}: <span class="${cls}">${word}</span>${when ? ` · ${esc(when)}` : ""}${j.note && j.ok === false ? ` · ${esc(String(j.note).slice(0, 80))}` : ""}</span>`;
+  }).join("");
+}
+
+function seenCard(s) {
+  const rows = (s.byChannel || []).map(c => ({ k: c.k, v: pct(c.person, c.n), label: `${pct(c.person, c.n)}% · ${c.person} of ${c.n}`, color: pct(c.person, c.n) >= 25 ? "var(--good)" : "" }));
+  return `<div class="card"><h3>Did a person look?</h3>
+    <div class="statgrid"><div class="stat"><div class="n">${pct(s.person, s.total)}%</div><div class="l">A person engaged</div></div><div class="stat"><div class="n">${pct(s.template, s.total)}%</div><div class="l">Template decision</div></div></div>
+    <div class="k muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">A person engaged, by how you applied</div>
+    ${bars(rows)}
+    ${linkViews ? (() => { const sent = apps.filter(a => !a.example && !a.archived && a.dateApplied && a.dateApplied >= (linkViews.since || "9999")); const op = sent.filter(a => linkOpens(a) > 0); return sent.length ? `<div class="k muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">Tracked resume links</div>${bars([{ k: "Resume link opened", v: pct(op.length, sent.length), label: `${pct(op.length, sent.length)}% · ${op.length} of ${sent.length}`, color: "var(--good)" }])}` : ""; })() : ""}
+    ${s.examples ? note(esc(s.examples)) : ""}
+    ${note(`${esc(s.method || "")} Checked ${esc(fmtDate(s.asOf))}.`)}
+  </div>`;
+}
+
+function patternsCard(real) {
+  const done = real.filter(a => a.status !== "saved");
+  if (done.length < 10) return "";
+  const isAgency = (a) => /staffing|recruiter|agency/i.test(a.source || "");
+  const hired = (a) => a.status === "accepted" || (a.history || []).some(h => h.status === "accepted");
+  const senior = (a) => /senior|\blead\b|engineer|\bii\b|\b2\b|administrator|sysadmin/i.test(a.role || "");
+  const hires = done.filter(hired);
+  const lines = [];
+  const agency = done.filter(isAgency), site = done.filter(a => a.source === "Company site");
+  const savedAgencies = apps.filter(a => !a.example && a.status === "saved" && a.companyType === "Staffing / MSP").length;
+  if (hires.length) lines.push(`<b>${hires.filter(isAgency).length} of your ${hires.length} hires</b> came through staffing agencies, from just ${agency.length} agency submission${agency.length === 1 ? "" : "s"}. Company career sites: ${site.length} applications, ${site.filter(gotScreen).length} interview${site.filter(gotScreen).length === 1 ? "" : "s"}, ${site.filter(hired).length} hires.${savedAgencies ? ` ${savedAgencies} staffing firm${savedAgencies === 1 ? " is" : "s are"} sitting in Saved.` : ""}`);
+  const hi = done.filter(senior), lo = done.filter(a => !senior(a));
+  const r = (xs) => `${xs.filter(gotScreen).length} of ${xs.length}`;
+  if (hi.length >= 5) lines.push(`Interviews by title: <b>${r(lo)}</b> technician and specialist roles, <b>${r(hi)}</b> engineer, administrator and senior roles. Every hire so far was a technician-level or contract title.`);
+  const contract = done.filter(a => /contract|freelance/i.test((a.role || "") + " " + (a.pay || "")));
+  if (contract.length >= 3) lines.push(`Contract roles: <b>${contract.filter(hired).length} hires from ${contract.length}</b>. That's how you got into Apple, NVIDIA and the City of San Leandro.`);
+  const hirePay = hires.map(a => (a._pay || a._payEst)?.max).filter(Boolean);
+  const curPay = done.filter(a => !a.archived && a._pay).map(a => a._pay.max);
+  if (hirePay.length && curPay.length >= 5) lines.push(`Past hires paid roughly <b>$${Math.round(median(hirePay))}/hr</b> (estimated). The jobs you're applying to now post a median top of <b>$${Math.round(median(curPay))}/hr</b>. That's a real step up, and it shows in the title-level split above.`);
+  const rd = done.filter(a => a.status === "rejected" && a.replyDays !== undefined && a.replyDays !== "" && !isNaN(Number(a.replyDays))).map(a => Number(a.replyDays));
+  if (rd.length >= 3) lines.push(`Rejections arrive in a median <b>${median(rd)} days</b>, ${rd.filter(d => d <= 2).length} of them within 2 days. That speed usually means an automated screen on stated requirements, not a recruiter weighing you against others.`);
+  const ids = done.map(a => a.resumeId).filter(Boolean); const uses = new Map(); ids.forEach(i => uses.set(i, (uses.get(i) || 0) + 1));
+  if (uses.size >= 5 && Math.max(...uses.values()) <= 2) lines.push(`${uses.size} resume versions, each sent once or twice, so none has enough sends to show what works. Two or three base versions would.`);
+  const st = done.filter(a => a.companyType === "Startup"), est = done.filter(a => a.companyType === "Established" || a.companyType === "Public sector");
+  if (st.length >= 5 && est.length >= 5) lines.push(`Startups: ${r(st)} reached an interview, ${st.filter(hired).length} hires. Established companies and the public sector: ${r(est)}, ${est.filter(hired).length} hires.`);
+  if (!lines.length) return "";
+  return `<div class="card lead"><h3>Hidden patterns</h3>${lines.map(l => `<p>${l}</p>`).join("")}${note(`Based on ${done.length} applications, ${done.filter(gotScreen).length} interviews and ${hires.length} hires. Small numbers, so read these as strong hints, not proof. Recent applications haven't had time to play out.`)}</div>`;
+}
+
+function hiredCard(real) {
+  const hires = real.filter(a => a.status === "accepted" || (a.history || []).some(h => h.status === "accepted"));
+  const talks = real.filter(gotScreen);
+  if (!hires.length && !talks.length) return "";
+  const chan = (a) => a.source || "Not recorded";
+  const count = (xs) => { const m = new Map(); xs.forEach(a => m.set(chan(a), (m.get(chan(a)) || 0) + 1)); return [...m.entries()].sort((x, y) => y[1] - x[1]); };
+  const hc = count(hires), tc = count(talks);
+  return `<div class="card"><h3>What's actually gotten you hired</h3>
+    <p class="muted" style="margin:0;font-size:13px">From your history and this ledger. Lean into the channels that have worked.</p>
+    ${hc.map(([k, n]) => `<div class="brow"><span class="name">${esc(k)}</span><span class="bar"><i style="width:${Math.round(n / hc[0][1] * 100)}%;background:var(--good)"></i></span><span class="num">${n} hire${n === 1 ? "" : "s"}</span></div>`).join("")}
+    ${hires.length ? `<div class="muted" style="font-size:13px">${hires.map(a => esc(a.company)).join(" · ")}</div>` : ""}
+    ${tc.length ? `<div class="k muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:4px">Interviews and screens by channel</div>${tc.map(([k, n]) => `<div class="brow"><span class="name">${esc(k)}</span><span class="bar"><i style="width:${Math.round(n / tc[0][1] * 100)}%"></i></span><span class="num">${n}</span></div>`).join("")}` : ""}
+  </div>`;
+}
+
+async function makePlan(gaps, stats, jobs) {
+  const btn = $("#make-plan"), msg = $("#plan-msg");
+  btn.disabled = true; msg.textContent = "Thinking…";
+  const lines = stats.sort((a, b) => b.n - a.n).slice(0, 25).map(s => `- ${s.name}: in ${s.pct}% of ${jobs} jobs${s.pay !== null ? `, avg top $${Math.round(s.pay)}/hr` : ""}${s.have ? " (HAS)" : " (GAP)"}`).join("\n");
+  const prompt = `You are a practical career coach. Write a short learning plan for this candidate, based only on the data below.
+
+${PROFILE}
+
+Skills seen in ${jobs} job postings he's applied to or been matched with:
+${lines}
+
+Top gaps by demand x pay: ${gaps.map(g => g.name).join(", ")}.
+
+Write plain text for a phone, under 180 words, no markdown headers or tables:
+1. The ONE thing to learn first and why (cite the numbers above).
+2. A 4-week plan for it, one line per week, cheap or free resources by name where you are confident they exist, and one hands-on project he can do on his home lab (an old Mac mini running Ubuntu and a Windows desktop).
+3. One line on what to learn after that.
+4. One line on how to word it on his resume truthfully while learning (e.g. "in progress").
+Don't invent statistics. Be direct.`;
+  try {
+    const out = await sample(prompt, { modelTier: "default" });
+    const text = String(out.text || "").trim();
+    if (!text) throw new Error("empty");
+    await db.collection("insights").doc("learning-plan").set({ text, at: Date.now(), jobs, gaps: gaps.map(g => g.name) });
+    msg.textContent = "";
+  } catch (e) {
+    btn.disabled = false;
+    msg.textContent = e?.code === "not_granted" ? "Claude isn't available here." : e?.code === "rate_limited" ? "Claude is busy. Try again in a minute." : "Couldn't build the plan. Try again.";
+  }
+}
+
+function renderAll() {
+  renderPipeline(); renderList(); renderMomentum(); renderDocs(); if (view === "insights") renderInsights();
+  $("#examples").hidden = !(canWrite && (apps.some(a => a.example) || docs.some(d => d.example)));
+  $("#add-app").disabled = !canWrite; $("#add-doc").disabled = !canWrite;
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(html) { const d = $("#drawer"); d.innerHTML = html; d.hidden = false; $("#scrim").hidden = false; const f = d.querySelector("input, button"); f && f.focus(); }
+function closeDrawer() { $("#drawer").hidden = true; $("#scrim").hidden = true; $("#drawer").innerHTML = ""; }
+$("#scrim").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) closeDrawer(); });
+
+function material(k, d, fallback) {
+  const f = d && safeUrl(d.fileUrl), l = d && safeUrl(d.link);
+  return `<div class="material"><div style="min-width:0"><div class="k">${esc(k)}</div><div class="v">${d ? esc(d.name) : esc(fallback)}</div></div>
+    <div style="display:flex;gap:6px">${f ? `<a class="btn small" href="${esc(f)}" target="_blank" rel="noopener noreferrer">Open</a>` : ""}${l ? `<a class="btn small" href="${esc(l)}" target="_blank" rel="noopener noreferrer">Link</a>` : ""}</div></div>`;
+}
+
+function showApp(id) {
+  const a = apps.find(x => x.id === id); if (!a) return;
+  const r = docById(a.resumeId), c = docById(a.coverId);
+  const extras = (a.extraIds || []).map(docById).filter(Boolean);
+  const hist = (a.history || []).slice().sort((x, y) => (y.date || "").localeCompare(x.date || ""));
+  openDrawer(`
+    <div class="drawer-head"><div style="min-width:0"><h2>${esc(a.company)}</h2><div class="sub">${esc(a.role)}${a.reqId ? ` · <span class="mono">Req ${esc(a.reqId)}</span>` : ""}</div></div>
+      <button class="btn small" data-act="close" aria-label="Close">Close</button></div>
+    <div class="drawer-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="pill s-${esc(a.status)}">${esc(STATUS_LABEL[a.status] || a.status)}</span>${interviewTag(a)}${a.example ? '<span class="tag ex">Example</span>' : ''}</div>
+      ${canWrite ? `<div class="section"><h3>Update status</h3><div class="quick">${QUICK.map(([k, l]) => `<button class="btn small" data-act="quick" data-status="${k}" aria-pressed="${a.status === k}">${l}</button>`).join("")}</div></div>` : ""}
+      <div class="section"><h3>Posting</h3><dl class="kv">
+        <dt>Date applied</dt><dd class="mono">${a.dateApplied ? fmtDate(a.dateApplied) : "Not applied yet"}</dd>
+        <dt>Location</dt><dd>${esc(a.location || "—")}${a.workMode ? ` · ${esc(a.workMode)}` : ""}</dd>
+        <dt>Posted pay range</dt><dd>${esc(a.pay || "—")}${a._pay && !/hr|hour/i.test(a.pay) ? ` <span class="muted">(≈ ${esc(fmtHr(a._pay))})</span>` : ""}</dd>
+        ${a._payEst ? `<dt>Estimated pay</dt><dd>≈ ${esc(fmtHr(a._payEst))} <span class="muted">· ${esc(a.payEstSource || "estimate")}</span></dd>` : ""}
+        <dt>Fit</dt><dd>${a._fit !== null ? `${esc(a._fit)}/10` : "—"}</dd>
+        <dt>Found via</dt><dd>${esc(a.source || "—")}</dd>
+        <dt>Posting link</dt><dd>${a.url ? linkOr(a.url) : "—"}</dd>
+        <dt>Contact</dt><dd>${esc(a.contact || "—")}</dd>
+        <dt>Follow up on</dt><dd class="mono">${a.followUp ? fmtDate(a.followUp) : "—"}</dd>
+      </dl></div>
+      ${a.industry || a.companyType || a.companySize || a.companyRating ? `<div class="section"><h3>Company</h3><dl class="kv">${a.industry ? `<dt>Industry</dt><dd>${esc(a.industry)}</dd>` : ""}${a.companyType ? `<dt>Type</dt><dd>${esc(a.companyType)}</dd>` : ""}${a.companySize ? `<dt>Employees</dt><dd>${esc(a.companySize)}</dd>` : ""}${a.companyRating ? `<dt>Indeed rating</dt><dd>${esc(a.companyRating)} / 5${a.companyWlb ? ` · work-life ${esc(a.companyWlb)}` : ""}${a.companyComp ? ` · pay & benefits ${esc(a.companyComp)}` : ""}</dd>` : ""}${safeUrl(a.companyUrl) ? `<dt>Company page</dt><dd>${linkOr(a.companyUrl, "Indeed company page")}</dd>` : ""}</dl></div>` : ""}
+      ${a.nextInterview || a.interviewNotes ? `<div class="section"><h3>Interviews</h3>${a.nextInterview ? `<dl class="kv"><dt>Next interview</dt><dd class="mono">${fmtDate(a.nextInterview)}</dd></dl>` : ""}${a.interviewNotes ? `<div class="archive" style="max-height:none">${esc(a.interviewNotes)}</div>` : ""}</div>` : ""}
+      ${a._skills.length ? `<div class="section"><h3>Skills in this posting</h3><div class="quick">${a._skills.map(n => `<span class="tag ${SKILL_INFO[n]?.have ? "good" : ""}">${SKILL_INFO[n]?.have ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>` : ""}
+      ${a.postedDate || a.minutes || a.interest || a.outreach || a.replyDate || a._ats ? `<div class="section"><h3>Details</h3><dl class="kv">
+        ${a._ats ? `<dt>Hiring site</dt><dd>${esc(a._ats)}</dd>` : ""}
+        ${a.postedDate ? `<dt>Posted</dt><dd class="mono">${fmtDate(a.postedDate)}</dd>` : ""}${a.minutes ? `<dt>Time spent</dt><dd>${esc(a.minutes)} min</dd>` : ""}
+        ${a.interest ? `<dt>Interest</dt><dd>${esc(a.interest)}/5</dd>` : ""}${a.outreach ? `<dt>Reached out</dt><dd>Yes</dd>` : ""}
+        ${a.replyDate ? `<dt>First reply</dt><dd class="mono">${fmtDate(a.replyDate)}${a.replyDays !== undefined && a.replyDays !== "" ? ` (${esc(a.replyDays)} days)` : ""}</dd>` : ""}
+      </dl></div>` : ""}
+      ${!a.archived ? `<div class="section"><h3>Resume link for this application</h3>
+        <div class="material"><div style="min-width:0"><div class="v mono" style="user-select:all;font-weight:500">${esc(trackUrl(a))}</div><div class="muted" style="font-size:13px">${linkOpens(a) ? `Opened by ${linkStats(a)?.visitors || linkOpens(a)} ${(linkStats(a)?.visitors || linkOpens(a)) === 1 ? "person" : "people"}, ${linkOpens(a)} visit${linkOpens(a) === 1 ? "" : "s"}${linkStats(a)?.first ? `, first ${esc(new Date(linkStats(a).first).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}` : ""}${linkStats(a)?.scanner ? `. Plus ${linkStats(a).scanner} automatic check${linkStats(a).scanner === 1 ? "" : "s"} by email security or link previews` : ""}${linkViews?.asOf ? ` (checked ${esc(fmtDate(linkViews.asOf))})` : ""}.` : "Put this in your resume header, cover letter or application's website field. A visit means someone at this company opened it. Don't open it yourself, or it counts."}</div></div>
+        <button class="btn small" data-act="copy-link" data-url="${esc(trackUrl(a))}">Copy</button></div></div>` : ""}
+      <div class="section"><h3>What you sent</h3>
+        ${material("Resume", r, a.resumeId ? "Version was deleted" : "None recorded")}
+        ${a.coverMode === "custom" ? `<div class="material"><div style="min-width:0"><div class="k">Cover letter</div><div class="v">Custom letter, saved below</div></div></div><div class="archive">${esc(a.coverText || "")}</div>`
+          : a.coverMode === "doc" ? material("Cover letter", c, "Version was deleted") : material("Cover letter", null, "No cover letter")}
+        ${extras.map(d => material("Also attached", d, "")).join("")}
+      </div>
+      <div class="section"><h3>Archived job description</h3>${a.posting ? `<div class="archive">${esc(a.posting)}</div>` : `<p class="muted" style="margin:0">Not saved. Edit this application and paste the posting text so you keep it if the listing is taken down.</p>`}</div>
+      ${a.notes ? `<div class="section"><h3>Notes</h3><div class="archive" style="max-height:none">${esc(a.notes)}</div></div>` : ""}
+      <div class="section"><h3>Status history</h3>${hist.length ? `<ul class="timeline">${hist.map(h => `<li><span class="mono">${fmtDate(h.date)}</span><span class="pill s-${esc(h.status)}">${esc(STATUS_LABEL[h.status] || h.status)}</span></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">No changes yet.</p>'}</div>
+    </div>
+    ${canWrite ? `<div class="drawer-foot"><div class="grp" id="del-zone"><button class="btn danger" data-act="ask-del">Delete</button></div><div class="grp"><button class="btn primary" data-act="edit" data-id="${esc(a.id)}">Edit</button></div></div>` : ""}
+  `);
+  $("#drawer").dataset.id = a.id;
+}
+
+async function quickStatus(id, status) {
+  const a = apps.find(x => x.id === id); if (!a || a.status === status) return;
+  const body = strip(a);
+  body.history = (a.history || []).concat({ status, date: today() });
+  body.status = status; body.lastStatusDate = today(); body.updatedAt = Date.now();
+  if (status === "applied" && !body.dateApplied) body.dateApplied = today();
+  try { await db.collection("applications").doc(id).set(body); toast(`Marked ${STATUS_LABEL[status]}`); }
+  catch (e) { toast(writeErrorText(e)); }
+}
+
+function docOptions(kind, selected) {
+  const items = docs.filter(d => (d.kind || "other") === kind).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return items.map(d => `<option value="${esc(d.id)}" ${d.id === selected ? "selected" : ""}>${esc(d.name)}</option>`).join("");
+}
+
+function editApp(id) {
+  const a = id ? apps.find(x => x.id === id) : { status: "applied", dateApplied: today(), coverMode: "none" };
+  const isNew = !id;
+  autofillSkills = null;
+  const others = docs.filter(d => d.kind === "other").sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
+  const fitVal = a.fit !== undefined && a.fit !== null && a.fit !== "" ? a.fit : (id ? (fitOf(a) ?? "") : "");
+  openDrawer(`
+    <div class="drawer-head"><div><h2>${isNew ? "Log application" : "Edit application"}</h2><div class="sub">${isNew ? "Paste the posting and tap Autofill, or fill in what you have." : esc(a.company)}</div></div>
+      <button class="btn small" data-act="close">Cancel</button></div>
+    <form class="drawer-body grid" id="app-form" novalidate>
+      <div id="dupe" hidden></div>
+      <fieldset><legend>Job</legend>
+        <div class="field"><label for="f-posting">Job description</label><textarea id="f-posting" rows="8" placeholder="Paste the full posting text">${esc(a.posting)}</textarea>
+          <span class="hint">Saved here permanently, even after the listing is removed.</span>
+          ${sample ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="autofill">✨ Autofill from posting</button><span class="hint" id="autofill-msg">Claude reads the posting and fills in empty fields, plus a fit score and gaps.</span></div>` : ""}</div>
+        <div class="two">
+          <div class="field"><label for="f-company">Company *</label><input type="text" id="f-company" value="${esc(a.company)}" required></div>
+          <div class="field"><label for="f-role">Role title *</label><input type="text" id="f-role" value="${esc(a.role)}" required></div>
+        </div>
+        <div class="field"><label for="f-url">Posting link</label><input type="url" id="f-url" value="${esc(a.url)}" placeholder="https://"></div>
+        <div class="two">
+          <div class="field"><label for="f-location">Location</label><input type="text" id="f-location" value="${esc(a.location)}"></div>
+          <div class="field"><label for="f-mode">Work arrangement</label><select id="f-mode"><option value="">—</option>${["On-site", "Hybrid", "Remote"].map(m => `<option ${a.workMode === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+          <div class="field"><label for="f-pay">Posted pay range</label><input type="text" id="f-pay" value="${esc(a.pay)}" placeholder="$45–$58/hr or $90,000–$115,000"></div>
+          <div class="field"><label for="f-fit">Fit (0–10)</label><input type="text" inputmode="decimal" id="f-fit" value="${esc(fitVal)}"></div>
+          <div class="field"><label for="f-req">Req / job ID</label><input type="text" id="f-req" value="${esc(a.reqId)}"></div>
+          <div class="field"><label for="f-source">Found via</label><select id="f-source"><option value="">—</option>${SOURCES.map(s => `<option ${a.source === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+          <div class="field"><label for="f-contact">Contact / recruiter</label><input type="text" id="f-contact" value="${esc(a.contact)}"></div>
+        </div>
+      </fieldset>
+      <fieldset><legend>Application</legend>
+        <div class="two">
+          <div class="field"><label for="f-status">Status</label><select id="f-status">${STATUSES.map(([k, l]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div class="field"><label for="f-applied">Date applied</label><input type="date" id="f-applied" value="${esc(a.dateApplied)}"></div>
+          <div class="field"><label for="f-follow">Follow up on</label><input type="date" id="f-follow" value="${esc(a.followUp)}"></div>
+        </div>
+        <div class="field"><label for="f-resume">Resume sent</label><select id="f-resume"><option value="">None recorded</option>${docOptions("resume", a.resumeId)}</select>
+          <span class="hint">${docs.some(d => d.kind === "resume") ? "" : "Add resume versions under Resumes & letters to pick one here."}</span></div>
+        <div class="field"><label for="f-covermode">Cover letter</label><select id="f-covermode">
+          <option value="none" ${a.coverMode === "none" || !a.coverMode ? "selected" : ""}>None</option>
+          <option value="doc" ${a.coverMode === "doc" ? "selected" : ""}>A saved version</option>
+          <option value="custom" ${a.coverMode === "custom" ? "selected" : ""}>Written for this job (paste it)</option></select></div>
+        <div class="field" id="cover-doc-field" ${a.coverMode === "doc" ? "" : "hidden"}><label for="f-cover">Cover letter version</label><select id="f-cover"><option value="">Choose…</option>${docOptions("cover", a.coverId)}</select></div>
+        <div class="field" id="cover-text-field" ${a.coverMode === "custom" ? "" : "hidden"}><label for="f-covertext">Letter as sent</label><textarea id="f-covertext" rows="8">${esc(a.coverText)}</textarea></div>
+        ${others.length ? `<div class="field"><label>Other documents sent</label><div class="checks">${others.map(d => `<label class="check"><input type="checkbox" class="f-extra" value="${esc(d.id)}" ${(a.extraIds || []).includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join("")}</div></div>` : ""}
+        <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="4" placeholder="Fit, gaps, who you spoke with">${esc(a.notes)}</textarea></div>
+      </fieldset>
+      <fieldset><legend>Extra details (optional, powers Insights)</legend>
+        <div class="two">
+          <div class="field"><label for="f-industry">Industry</label><input type="text" id="f-industry" value="${esc(a.industry)}" placeholder="AI, semiconductor, healthcare…"></div>
+          <div class="field"><label for="f-posted">Job posted on</label><input type="date" id="f-posted" value="${esc(a.postedDate)}"></div>
+          <div class="field"><label for="f-minutes">Minutes spent applying</label><input type="text" inputmode="numeric" id="f-minutes" value="${esc(a.minutes)}"></div>
+          <div class="field"><label for="f-interest">Interest (1–5)</label><select id="f-interest"><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option ${String(a.interest) === String(n) ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="f-outreach" ${a.outreach ? "checked" : ""}> I reached out to someone there (recruiter message or referral)</label>
+      </fieldset>
+      <fieldset><legend>Interviews</legend>
+        <div class="field"><label for="f-interview">Next interview</label><input type="date" id="f-interview" value="${esc(a.nextInterview)}"></div>
+        <div class="field"><label for="f-inotes">Interview notes</label><textarea id="f-inotes" rows="4" placeholder="Dates, interviewer names, prep notes, questions they asked">${esc(a.interviewNotes)}</textarea></div>
+      </fieldset>
+      <div id="form-err" hidden></div>
+    </form>
+    <div class="drawer-foot"><span></span><div class="grp"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="save-app">${isNew ? "Save application" : "Save changes"}</button></div></div>
+  `);
+  const d = $("#drawer"); d.dataset.id = id || "";
+  $("#f-covermode").addEventListener("change", e => { $("#cover-doc-field").hidden = e.target.value !== "doc"; $("#cover-text-field").hidden = e.target.value !== "custom"; });
+  const dupeCheck = () => {
+    const co = norm($("#f-company").value), ro = norm($("#f-role").value), url = $("#f-url").value.trim();
+    const hit = apps.find(x => x.id !== id && ((co && ro && norm(x.company) === co && norm(x.role) === ro) || (url && x.url && x.url.trim() === url)));
+    const el = $("#dupe");
+    if (hit) { el.hidden = false; el.className = "warnline"; el.textContent = `You already logged ${hit.company} – ${hit.role}${hit.dateApplied ? `, applied ${fmtDate(hit.dateApplied)}` : ""} (${STATUS_LABEL[hit.status]}). Saving will create a second entry.`; }
+    else el.hidden = true;
+  };
+  ["#f-company", "#f-role", "#f-url"].forEach(s => $(s).addEventListener("input", dupeCheck));
+  dupeCheck();
+  $("#autofill")?.addEventListener("click", autofill);
+  $("#app-form").addEventListener("submit", e => { e.preventDefault(); saveApp(); });
+  $("#save-app").addEventListener("click", saveApp);
+}
+
+let autofillCtl = null, autofillSkills = null;
+async function autofill() {
+  const text = $("#f-posting").value.trim();
+  const msg = $("#autofill-msg"), btn = $("#autofill");
+  if (text.length < 80) { msg.textContent = "Paste the full posting text first."; return; }
+  autofillCtl?.abort(); autofillCtl = new AbortController();
+  btn.disabled = true; msg.textContent = "Reading the posting…";
+  const prompt = `Extract job details from the posting below and score the candidate's fit. Reply with JSON only, no prose, shaped exactly like:
+{"company":"","role":"","location":"City, ST","workMode":"On-site|Hybrid|Remote|","pay":"posted range as written, e.g. $90,000–$115,000 or $45–$58/hr, or empty","reqId":"","industry":"one or two words, e.g. AI, Semiconductor, Healthcare, Robotics","postedDate":"YYYY-MM-DD if stated, else empty","skills":["tools, platforms, certifications and degrees the posting asks for, short names"],"fit":0,"gaps":["short phrases for required items the candidate lacks"],"summary":"one sentence on why it fits"}
+Use only what the posting says; leave a field empty if it isn't stated. fit is 0-10 and honest: required items he lacks (degree with no equivalent-experience clause, active clearance, years well beyond his, tools he doesn't have) lower it.
+
+${PROFILE}
+
+POSTING:
+${text.slice(0, 15000)}`;
+  try {
+    const out = await sample.json(prompt, { signal: autofillCtl.signal, modelTier: "default" });
+    if (!$("#f-posting")) return;
+    const set = (sel, v) => { const el = $(sel); if (el && !el.value.trim() && v) el.value = String(v); };
+    set("#f-company", out.company); set("#f-role", out.role); set("#f-location", out.location); set("#f-pay", out.pay); set("#f-req", out.reqId);
+    if (out.workMode && !$("#f-mode").value && ["On-site", "Hybrid", "Remote"].includes(out.workMode)) $("#f-mode").value = out.workMode;
+    set("#f-industry", out.industry); if (/^\d{4}-\d{2}-\d{2}$/.test(out.postedDate || "")) set("#f-posted", out.postedDate);
+    if (Array.isArray(out.skills)) autofillSkills = out.skills.map(String).slice(0, 40);
+    if (typeof out.fit === "number" && !$("#f-fit").value.trim()) $("#f-fit").value = String(Math.max(0, Math.min(10, out.fit)));
+    const add = [out.summary ? `Why: ${out.summary}` : "", Array.isArray(out.gaps) && out.gaps.length ? `Gaps: ${out.gaps.join("; ")}` : ""].filter(Boolean).join("\n");
+    if (add) { const n = $("#f-notes"); n.value = n.value.trim() ? n.value.trim() + "\n" + add : add; }
+    $("#f-company").dispatchEvent(new Event("input"));
+    msg.textContent = "Filled in. Check the fields before saving.";
+  } catch (e) {
+    if (e?.name === "AbortError") return;
+    msg.textContent = e?.code === "not_granted" ? "Autofill isn't available here." : e?.code === "rate_limited" ? "Claude is busy. Try again in a minute." : "Couldn't read that posting. Fill the fields in by hand.";
+  } finally { if ($("#autofill")) btn.disabled = false; }
+}
+
+async function saveApp() {
+  const id = $("#drawer").dataset.id;
+  const prev = id ? apps.find(x => x.id === id) : null;
+  const v = (s) => $(s).value.trim();
+  const err = $("#form-err");
+  if (!v("#f-company") || !v("#f-role")) { err.hidden = false; err.className = "errline"; err.textContent = "Add the company and role title before saving."; return; }
+  const fitRaw = v("#f-fit");
+  if (fitRaw && !(Number(fitRaw) >= 0 && Number(fitRaw) <= 10)) { err.hidden = false; err.className = "errline"; err.textContent = "Fit should be a number from 0 to 10."; return; }
+  const status = $("#f-status").value;
+  const coverMode = $("#f-covermode").value;
+  const history = (prev?.history || []).slice();
+  if (!prev || prev.status !== status) history.push({ status, date: status === "applied" && v("#f-applied") ? v("#f-applied") : today() });
+  const body = {
+    ...(prev ? strip(prev) : {}),
+    company: v("#f-company"), role: v("#f-role"), url: v("#f-url"), location: v("#f-location"), workMode: $("#f-mode").value,
+    pay: v("#f-pay"), fit: fitRaw === "" ? "" : Number(fitRaw), reqId: v("#f-req"), source: $("#f-source").value, contact: v("#f-contact"), posting: $("#f-posting").value.trim(),
+    status, dateApplied: v("#f-applied"), followUp: v("#f-follow"), resumeId: $("#f-resume").value,
+    coverMode, coverId: coverMode === "doc" ? $("#f-cover").value : "", coverText: coverMode === "custom" ? $("#f-covertext").value.trim() : "",
+    extraIds: [...document.querySelectorAll(".f-extra:checked")].map(x => x.value),
+    industry: v("#f-industry"), postedDate: v("#f-posted"), minutes: v("#f-minutes") ? Number(v("#f-minutes")) || "" : "", interest: $("#f-interest").value ? Number($("#f-interest").value) : "", outreach: $("#f-outreach").checked,
+    skills: autofillSkills || prev?.skills || [],
+    notes: $("#f-notes").value.trim(), nextInterview: v("#f-interview"), interviewNotes: $("#f-inotes").value.trim(), history,
+    lastStatusDate: (!prev || prev.status !== status) ? today() : (prev.lastStatusDate || prev.dateApplied || today()),
+    createdAt: prev?.createdAt || Date.now(), updatedAt: Date.now(), example: false,
+  };
+  const btn = $("#save-app"); btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const ref = id ? db.collection("applications").doc(id) : db.collection("applications").doc();
+    await ref.set(body);
+    toast(id ? "Changes saved" : "Application saved");
+    showApp(ref.id);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Try again";
+    err.hidden = false; err.className = "errline"; err.textContent = writeErrorText(e);
+  }
+}
+
+function writeErrorText(e) {
+  if (e?.code === "quota_exceeded") return "Storage is full. Delete old entries or files, then save again.";
+  if (e?.code === "invalid_argument") return "This entry couldn't be saved. If it has a very long posting or letter, shorten it and try again.";
+  return "Couldn't reach your saved data. Check your connection and try again.";
+}
+
+function editDoc(id) {
+  const d = id ? docById(id) : { kind: "resume", dateAdded: today() };
+  openDrawer(`
+    <div class="drawer-head"><div><h2>${id ? "Edit version" : "Add a resume, cover letter or other document"}</h2><div class="sub">One entry per version you send.</div></div><button class="btn small" data-act="close">Cancel</button></div>
+    <form class="drawer-body grid" id="doc-form" novalidate>
+      <div class="two">
+        <div class="field"><label for="d-kind">Type</label><select id="d-kind">${DOC_KINDS.map(([k, l]) => `<option value="${k}" ${(d.kind || "other") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label for="d-date">Date of this version</label><input type="date" id="d-date" value="${esc(d.dateAdded)}"></div>
+      </div>
+      <div class="field"><label for="d-name">Name *</label><input type="text" id="d-name" value="${esc(d.name)}" placeholder="Resume v3 – Product roles"></div>
+      <div class="field"><label for="d-file">File</label>
+        ${d.fileName ? `<div class="hint">Current file: <span class="mono">${esc(d.fileName)}</span>. Choose a new one to replace it.</div>` : ""}
+        <input type="file" id="d-file" accept="application/pdf,text/plain,text/markdown" ${assets ? "" : "disabled"}>
+        <span class="hint">${assets ? "PDF or plain text. Export Word files to PDF first, which also shows what the recruiter sees." : "File uploads are only available to the owner of this page."}</span></div>
+      <div class="field"><label for="d-link">Or a link (Google Docs, Drive, Dropbox)</label><input type="url" id="d-link" value="${esc(d.link)}" placeholder="https://"><span class="hint">Must start with https://. A link can change after you apply; an attached file stays exactly as sent.</span></div>
+      <div class="field"><label for="d-notes">Notes</label><textarea id="d-notes" rows="3" placeholder="What's different in this version">${esc(d.notes)}</textarea></div>
+      <div id="doc-err" hidden></div>
+    </form>
+    <div class="drawer-foot"><div class="grp" id="del-zone">${id ? '<button class="btn danger" data-act="ask-del-doc">Delete</button>' : ''}</div><div class="grp"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="save-doc">Save version</button></div></div>
+  `);
+  $("#drawer").dataset.id = id || "";
+  $("#doc-form").addEventListener("submit", e => { e.preventDefault(); saveDoc(); });
+  $("#save-doc").addEventListener("click", saveDoc);
+}
+
+async function saveDoc() {
+  const id = $("#drawer").dataset.id; const prev = id ? docById(id) : null;
+  const err = $("#doc-err"); const name = $("#d-name").value.trim();
+  const link = $("#d-link").value.trim();
+  if (!name) { err.hidden = false; err.className = "errline"; err.textContent = "Give this version a name you'll recognize later."; return; }
+  if (link && !safeUrl(link)) { err.hidden = false; err.className = "errline"; err.textContent = "Links must start with https://."; return; }
+  const btn = $("#save-doc"); btn.disabled = true; btn.textContent = "Saving…";
+  const body = { kind: $("#d-kind").value, name, dateAdded: $("#d-date").value || today(), link, notes: $("#d-notes").value.trim(),
+    fileId: prev?.fileId || "", fileUrl: prev?.fileUrl || "", fileName: prev?.fileName || "", createdAt: prev?.createdAt || Date.now(), example: false };
+  try {
+    const file = $("#d-file").files[0];
+    if (file && assets) {
+      btn.textContent = "Uploading…";
+      const up = await assets.upload(file);
+      body.fileId = up.id; body.fileUrl = up.url; body.fileName = file.name;
+    }
+    const ref = id ? db.collection("documents").doc(id) : db.collection("documents").doc();
+    await ref.set(body);
+    toast("Version saved"); closeDrawer();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Try again"; err.hidden = false; err.className = "errline";
+    err.textContent = e?.code === "unsupported_type" ? (e.message || "That file type can't be attached. Use a PDF or plain text file.") : e?.code === "too_large" ? "That file is over 20 MB. Export a smaller PDF and try again." : writeErrorText(e);
+  }
+}
+
+/* ---------- events ---------- */
+function setView(v) {
+  view = v;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
+  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights";
+  if (view === "insights") renderInsights();
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-act], [data-view], [data-stage], .row[data-id], [data-edit-doc]");
+  if (!t) return;
+  if (t.dataset.view) { setView(t.dataset.view); return; }
+  if (t.dataset.stage) { stageFilter = stageFilter === t.dataset.stage ? null : t.dataset.stage; renderPipeline(); renderList(); return; }
+  if (t.dataset.editDoc) { editDoc(t.dataset.editDoc); return; }
+  if (t.matches(".row[data-id]")) { showApp(t.dataset.id); return; }
+  const act = t.dataset.act;
+  if (act === "copy-link") { try { await navigator.clipboard.writeText(t.dataset.url); toast("Link copied"); } catch (_) { toast("Select the link above and copy it"); } return; }
+  if (act === "close") closeDrawer();
+  if (act === "add") editApp(null);
+  if (act === "add-doc") editDoc(null);
+  if (act === "edit") editApp(t.dataset.id);
+  if (act === "quick") { t.disabled = true; await quickStatus($("#drawer").dataset.id, t.dataset.status); }
+  if (act === "ask-del" || act === "ask-del-doc") {
+    $("#del-zone").innerHTML = `<div class="confirm"><span>Delete permanently?</span><button class="btn danger small" data-act="${act === "ask-del" ? "do-del" : "do-del-doc"}">Yes, delete</button><button class="btn small" data-act="cancel-del-${act === "ask-del" ? "app" : "doc"}">Keep</button></div>`;
+  }
+  if (act === "cancel-del-app") $("#del-zone").innerHTML = `<button class="btn danger" data-act="ask-del">Delete</button>`;
+  if (act === "cancel-del-doc") $("#del-zone").innerHTML = `<button class="btn danger" data-act="ask-del-doc">Delete</button>`;
+  if (act === "do-del") { try { await db.collection("applications").doc($("#drawer").dataset.id).delete(); closeDrawer(); toast("Application deleted"); } catch (er) { toast(writeErrorText(er)); } }
+  if (act === "do-del-doc") {
+    const id = $("#drawer").dataset.id; const d = docById(id);
+    try { await db.collection("documents").doc(id).delete(); if (d?.fileId && assets) { try { await assets.delete(d.fileId); } catch (_) {} } closeDrawer(); toast("Version deleted"); } catch (er) { toast(writeErrorText(er)); }
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".row[data-id]")) showApp(e.target.dataset.id); });
+$("#add-app").addEventListener("click", () => editApp(null));
+$("#add-doc").addEventListener("click", () => editDoc(null));
+$("#q").addEventListener("input", debounce(renderList, 180));
+$("#sort").addEventListener("change", renderList);
+$("#minpay").addEventListener("change", renderList);
+$("#history").addEventListener("change", renderList);
+$("#clear-examples").addEventListener("click", async () => {
+  const btn = $("#clear-examples"); btn.disabled = true;
+  try {
+    for (const a of apps.filter(x => x.example)) await db.collection("applications").doc(a.id).delete();
+    for (const d of docs.filter(x => x.example)) await db.collection("documents").doc(d.id).delete();
+    toast("Examples removed");
+  } catch (er) { toast(writeErrorText(er)); } finally { btn.disabled = false; }
+});
+$("#export").addEventListener("click", async () => {
+  const cols = ["company", "role", "status", "dateApplied", "followUp", "location", "workMode", "pay", "payPerHour", "fit", "source", "reqId", "contact", "url", "resume", "coverLetter", "otherDocs", "nextInterview", "interviewNotes", "industry", "postedDate", "hiringSite", "minutes", "interest", "outreach", "replyDate", "replyDays", "skills", "notes", "posting"];
+  const cell = (s) => { let v = String(s ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+  const rows = apps.filter(a => !a.example).map(a => cols.map(c =>
+    c === "resume" ? docById(a.resumeId)?.name
+    : c === "coverLetter" ? (a.coverMode === "custom" ? a.coverText : a.coverMode === "doc" ? docById(a.coverId)?.name : "")
+    : c === "otherDocs" ? (a.extraIds || []).map(i => docById(i)?.name).filter(Boolean).join("; ")
+    : c === "payPerHour" ? fmtHr(a._pay)
+    : c === "fit" ? (a._fit ?? "")
+    : c === "hiringSite" ? a._ats
+    : c === "skills" ? a._skills.join("; ")
+    : c === "status" ? STATUS_LABEL[a.status] : a[c]).map(cell).join(","));
+  const csv = [cols.join(","), ...rows].join("\n");
+  if (!downloads) { toast("Export isn't available in this view."); return; }
+  try { await downloads.save({ filename: `job-applications-${today()}.csv`, data: new Blob([csv], { type: "text/csv" }) }); } catch (er) { if (er?.code !== "declined" && er?.code !== "cancelled") toast("Export didn't complete."); }
+});
+
+/* ---------- boot ---------- */
+renderAll();
+(async () => {
+  const claude = window.claude;
+  if (!claude?.use) { $("#statusline").textContent = "Open this page on claude.ai to save applications."; canWrite = false; renderAll(); return; }
+  db = await claude.use("db");
+  if (!db) {
+    canWrite = false; renderAll();
+    $("#statusline").textContent = "";
+    const c = $("#conn"); c.hidden = false; c.innerHTML = "<span><strong>Read-only.</strong> Saved applications are only available to the owner of this page.</span>";
+    return;
+  }
+  claude.use("assets").then(a => assets = a);
+  claude.use("downloads").then(d => downloads = d);
+  claude.use("sample").then(s => sample = s);
+  let loaded = 0;
+  const done = () => { if (++loaded === 2) $("#statusline").textContent = "Saved automatically. Only you can see this data."; };
+  const onErr = () => { $("#statusline").textContent = "Lost connection to your saved data. Reload the page to reconnect."; };
+  const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
+  db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
+  db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const hv = s.docs.find(d => d.id === "health"); health = hv ? hv.data() : null; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
+})();
+</script>
+
+</body></html>
