@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import ResumePage from "../../page";
 import { recordHit } from "@/lib/hits";
+import { EngagedBeacon } from "@/components/engaged-beacon";
 
 // Tracked copy of the resume: /r/<code>, one code per job application.
 // Each visit is recorded on the server (see src/lib/hits.ts), with email
@@ -29,5 +30,11 @@ export default async function TrackedResumePage({
   } catch {
     // ignore
   }
-  return <ResumePage />;
+  const self = searchParams.me === "1";
+  return (
+    <>
+      <ResumePage />
+      {!self && <EngagedBeacon code={params.code} />}
+    </>
+  );
 }
