@@ -18,23 +18,25 @@ export default async function TrackedResumePage({
   params,
   searchParams,
 }: {
-  params: { code: string };
-  searchParams: { [key: string]: string | string[] | undefined };
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const { code } = await params;
+  const query = await searchParams;
+  const self = query.me === "1";
   try {
     // Never let tracking slow the page down or break it.
     await Promise.race([
-      recordHit(params.code, headers(), searchParams.me === "1"),
+      recordHit(code, await headers(), self),
       new Promise((resolve) => setTimeout(resolve, 1500)),
     ]);
   } catch {
     // ignore
   }
-  const self = searchParams.me === "1";
   return (
     <>
       <ResumePage />
-      {!self && <EngagedBeacon code={params.code} />}
+      {!self && <EngagedBeacon code={code} />}
     </>
   );
 }
