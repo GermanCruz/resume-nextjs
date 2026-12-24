@@ -55,7 +55,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 header.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
 .tabs { display: flex; gap: 4px; background: var(--sunken); padding: 4px; border-radius: 10px; }
-.tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.tabs { flex-wrap: wrap; max-width: 100%; min-width: 0; }
+@media (max-width: 520px) { header.top > div:first-child { min-width: 0; } .tabs { width: 100%; } .tabs button { flex: 1 1 auto; padding: 7px 10px; } }
+.tabs button { white-space: nowrap; border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; cursor: pointer; font-weight: 500; color: var(--muted); }
 .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -93,6 +95,8 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) 110px minmax(0, 1.4fr) 92px; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .row:last-child { border-bottom: 0; }
+.row.rec { grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.2fr) auto; cursor: default; }
+@media (max-width: 760px) { .row.rec { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; } .row.rec > * { grid-area: auto !important; } }
 .row:not(.head):hover { background: var(--sunken); }
 .row.head { cursor: default; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-block: 9px; background: var(--sunken); }
 .row .co { font-weight: 600; min-width: 0; }
@@ -212,6 +216,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
     <div class="tabs" role="tablist">
       <button id="tab-apps" role="tab" aria-selected="true" data-view="apps">Applications</button>
       <button id="tab-docs" role="tab" aria-selected="false" data-view="docs">Resumes &amp; letters</button>
+      <button id="tab-recruiters" role="tab" aria-selected="false" data-view="recruiters">Recruiters</button>
       <button id="tab-insights" role="tab" aria-selected="false" data-view="insights">Insights</button>
     </div>
   </header>
@@ -251,6 +256,11 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
     <div id="doclist" class="docs"></div>
   </section>
 
+  <section id="view-recruiters" class="docs" hidden>
+    <p class="muted" style="margin:0; max-width:68ch">Recruiters are your best channel: 3 of your 5 hires came through them. Check in every two weeks with a short update and your resume link. Each recruiter has their own link, so you can see who actually opens it.</p>
+    <div id="reclist" class="list"></div>
+  </section>
+
   <section id="view-insights" class="docs" hidden>
     <div id="health" class="healthline" hidden></div>
     
@@ -286,7 +296,7 @@ const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "O
 const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
 
 let db = null, assets = null, downloads = null, sample = null;
-let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null;
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [];
 const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
 function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
 const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
@@ -847,8 +857,37 @@ Don't invent statistics. Be direct.`;
   }
 }
 
+const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const TIER = { placed: "Placed you before", submitted: "Submitted you before", new: "New contact" };
+function renderRecruiters() {
+  const el = $("#reclist"); if (!el) return;
+  if (!recruiters.length) { el.innerHTML = `<div class="empty"><p>No recruiters yet.</p></div>`; return; }
+  const order = { placed: 0, submitted: 1, new: 2 };
+  const list = recruiters.slice().sort((a, b) => (a.nextCheckIn || "9999").localeCompare(b.nextCheckIn || "9999") || (order[a.tier] ?? 3) - (order[b.tier] ?? 3));
+  el.innerHTML = list.map(r => {
+    const code = r.trackCode; const url = code ? `${RESUME_SITE}/r/${code}` : "";
+    const st = code ? linkViews?.codes?.[code] : null;
+    const opened = st?.engaged ? `<span class="tag good">Read your resume</span>` : st?.person ? `<span class="tag good">Opened your link</span>` : "";
+    const due = r.nextCheckIn && r.nextCheckIn <= today() ? `<span class="tag">Check in today</span>` : r.nextCheckIn ? `<span class="tag ex">Next: ${esc(shortDate(r.nextCheckIn))}</span>` : "";
+    return `<div class="row rec" data-rec="${esc(r.id)}">
+      <div class="co">${esc(r.name)} <span class="muted" style="font-weight:400">· ${esc(r.agency)}</span><small>${esc(TIER[r.tier] || "")}${r.context ? ` · ${esc(r.context)}` : ""}</small></div>
+      <div class="cell mono">${r.lastContact ? `Last: ${esc(shortDate(r.lastContact))}` : "Not contacted"}</div>
+      <div class="flags">${due}${opened}${r.note ? `<span class="tag ex" title="${esc(r.note)}">Note</span>` : ""}</div>
+      <div class="flags" style="justify-content:flex-end">${url ? `<button class="btn small" data-act="copy-link" data-url="${esc(url)}">Copy link</button>` : ""}${canWrite ? `<button class="btn small" data-act="rec-contacted" data-id="${esc(r.id)}">Contacted today</button>` : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+async function recContacted(id) {
+  const r = recruiters.find(x => x.id === id); if (!r) return;
+  const { id: _id, ...body } = r;
+  body.lastContact = today(); body.nextCheckIn = addDays(today(), 14); body.updatedAt = Date.now();
+  try { await db.collection("recruiters").doc(id).set(body); toast(`Logged. Next check-in ${shortDate(body.nextCheckIn)}.`); }
+  catch (e) { toast(writeErrorText(e)); }
+}
+
 function renderAll() {
-  renderPipeline(); renderList(); renderMomentum(); renderDocs(); if (view === "insights") renderInsights();
+  renderPipeline(); renderList(); renderMomentum(); renderDocs(); renderRecruiters(); if (view === "insights") renderInsights();
   $("#examples").hidden = !(canWrite && (apps.some(a => a.example) || docs.some(d => d.example)));
   $("#add-app").disabled = !canWrite; $("#add-doc").disabled = !canWrite;
 }
@@ -1140,7 +1179,7 @@ async function saveDoc() {
 function setView(v) {
   view = v;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
-  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights";
+  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights"; $("#view-recruiters").hidden = view !== "recruiters";
   if (view === "insights") renderInsights();
 }
 document.addEventListener("click", async (e) => {
@@ -1152,6 +1191,7 @@ document.addEventListener("click", async (e) => {
   if (t.matches(".row[data-id]")) { showApp(t.dataset.id); return; }
   const act = t.dataset.act;
   if (act === "copy-link") { try { await navigator.clipboard.writeText(t.dataset.url); toast("Link copied"); } catch (_) { toast("Select the link above and copy it"); } return; }
+  if (act === "rec-contacted") { t.disabled = true; await recContacted(t.dataset.id); return; }
   if (act === "close") closeDrawer();
   if (act === "add") editApp(null);
   if (act === "add-doc") editDoc(null);
@@ -1221,7 +1261,8 @@ renderAll();
   const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
   db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
-  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; renderRecruiters(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("recruiters").onSnapshot(s => { recruiters = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRecruiters(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();
 </script>
