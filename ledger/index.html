@@ -454,7 +454,7 @@ function renderMomentum() {
   const upcoming = apps.filter(a => a.nextInterview && a.nextInterview >= today()).sort((x, y) => x.nextInterview.localeCompare(y.nextInterview))[0];
   el.hidden = false;
   el.className = "notice info";
-  el.innerHTML = `<span><strong>${week} application${week === 1 ? "" : "s"} sent this week${todayN ? ` (${todayN} today)` : ""}.</strong> ${real.length} total. Keep the streak going.${upcoming ? ` Next interview: ${esc(upcoming.company)}, ${esc(shortDate(upcoming.nextInterview))}.` : ""}</span>`;
+  el.innerHTML = `<span><strong>${week} application${week === 1 ? "" : "s"} sent this week${todayN ? ` (${todayN} today)` : ""}.</strong> ${real.length} in your current search, ${apps.filter(a => !a.example && a.dateApplied).length} including past years. Keep the streak going.${upcoming ? ` Next interview: ${esc(upcoming.company)}, ${esc(shortDate(upcoming.nextInterview))}.` : ""}</span>`;
 }
 
 function renderDocs() {
