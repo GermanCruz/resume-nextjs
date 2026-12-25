@@ -40,6 +40,10 @@ export const RESUME_DATA = {
       text: "More than 100 city computers refreshed",
       company: "City of San Leandro via Robert Half",
     },
+        {
+      text: "1st place, Best App/Website, $1,000 prize (2016)",
+      company: "PaveMyPath, a site that helps students plan their next steps after school",
+    },
   ],
   certifications: [
     {
