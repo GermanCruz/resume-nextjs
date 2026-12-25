@@ -180,6 +180,13 @@ export const RESUME_DATA = {
     "Robotics hardware",
     "Bilingual English and Spanish",
   ],
+  // Blog posts, newest first. Add one line per post.
+  blog: [
+    {
+      title: "Auto-close browser tabs with an iOS Shortcut",
+      href: "https://medium.com/p/2e25e1729b36",
+    },
+  ],
   projects: [
     {
       title: "Home lab",

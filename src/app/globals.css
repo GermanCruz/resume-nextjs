@@ -78,3 +78,54 @@
 .print-force-new-page {
   page-break-before: always;
 }
+
+/* Minimal retro look (Dec 2026 redesign) */
+.retro {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 64px 20px 80px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #1a1a1a;
+}
+html:has(.retro), body:has(.retro) { background: #f5f2ea; }
+.retro h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.retro h2 { font-size: 15px; font-weight: 600; margin: 36px 0 8px; }
+.retro p { margin: 0 0 10px; }
+.retro ul { margin: 0; padding: 0; list-style: none; }
+.retro li { margin: 0 0 4px; }
+.retro ul.bullets { list-style: "- "; padding-left: 16px; margin: 2px 0 0; color: #444; font-size: 14px; }
+.retro a, .retro .link-button { color: #0000ee; text-decoration: underline; }
+.retro a:visited { color: #551a8b; }
+.retro a:hover, .retro .link-button:hover { background: #0000ee; color: #f5f2ea; text-decoration: none; }
+.retro .link-button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.retro .muted { color: #555; }
+.retro .open-to { color: #1f6b2e; }
+.retro .job { display: grid; grid-template-columns: 110px 1fr; gap: 0 16px; margin: 0 0 14px; }
+.retro .job .when { color: #555; }
+.retro .print-only { display: none; }
+@media (max-width: 560px) {
+  .retro { padding-top: 40px; }
+  .retro .job { grid-template-columns: 1fr; }
+}
+@media print {
+  html:has(.retro), body:has(.retro) { background: #fff; }
+  .retro { padding: 0; max-width: none; font-size: 12px; }
+  .retro .link-button { display: none; }
+  .retro .print-only { display: inline; }
+  .retro a { color: inherit; }
+}
+.retro details { border-top: 1px dashed #8a8a8a; }
+.retro details:last-of-type { border-bottom: 1px dashed #8a8a8a; }
+.retro summary { cursor: pointer; font-weight: 600; padding: 12px 0; list-style: none; min-height: 24px; }
+.retro summary::-webkit-details-marker { display: none; }
+.retro summary::before { content: "[+] "; color: #555; }
+.retro details[open] > summary::before { content: "[-] "; }
+.retro summary:hover { color: #0000ee; }
+.retro summary:focus-visible { outline: 2px solid #0000ee; outline-offset: 2px; }
+.retro .details-body { padding: 0 0 16px; }
+.retro header { margin-bottom: 24px; }
+@media print {
+  .retro details { border: 0; }
+  .retro summary::before { content: ""; }
+}

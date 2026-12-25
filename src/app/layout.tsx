@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/react";
-import { Inter } from "next/font/google";
+import { IBM_Plex_Mono } from "next/font/google";
 
 import "./globals.css";
 import React from "react";
@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   description: "Resume of German Cruz, desktop support and IT specialist in San Leandro, CA.",
 };
 
-// If loading a variable font, you don't need to specify the font weight
-const inter = Inter({
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
+  weight: ["400", "600"],
   display: "swap",
 });
 
@@ -24,7 +24,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.className}>
+    <html lang="en" className={mono.className}>
       <body>{children}</body>
       <Analytics />
     </html>

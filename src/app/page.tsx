@@ -1,14 +1,6 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { CommandMenu } from "@/components/command-menu";
 import { Metadata } from "next";
-import { Section } from "@/components/ui/section";
-import { GlobeIcon, MailIcon, PhoneIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { RESUME_DATA } from "@/data/resume-data";
-import { ProjectCard } from "@/components/project-card";
-import { PrintButton } from "@/components/print-button";
+import { PrintButton, OpenSectionsForPrint } from "@/components/print-button";
 
 const TITLE = `${RESUME_DATA.name} | IT Support and Robotics Technician`;
 
@@ -31,241 +23,147 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
-  return (
-    <main className="container relative mx-auto scroll-my-12 overflow-auto p-4 print:p-12 md:p-16">
-      <section className="mx-auto w-full max-w-2xl space-y-8 bg-white print:space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex-1 space-y-1.5">
-            <h1 className="text-2xl font-bold">{RESUME_DATA.name}</h1>
-            <p className="max-w-md text-pretty font-mono text-sm text-muted-foreground">
-              {RESUME_DATA.about}
-            </p>
-            <p className="max-w-md items-center text-pretty font-mono text-xs text-muted-foreground">
-              <a
-                className="inline-flex gap-x-1.5 align-baseline leading-none hover:underline"
-                href={RESUME_DATA.locationLink}
-                target="_blank"
-              >
-                <GlobeIcon className="h-3 w-3" />
-                {RESUME_DATA.location}
-              </a>
-            </p>
-            <p className="max-w-md text-pretty text-sm font-medium text-green-700">
-              {RESUME_DATA.openTo}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1 print:hidden">
-              {RESUME_DATA.contact.email ? (
-                <Button size="sm" className="h-8 gap-1.5" asChild>
-                  <a href={`mailto:${RESUME_DATA.contact.email}`}>
-                    <MailIcon className="h-4 w-4" />
-                    Email me
-                  </a>
-                </Button>
-              ) : null}
-              <PrintButton />
-            </div>
-            <div className="flex gap-x-1 pt-1 font-mono text-sm text-muted-foreground print:hidden">
-              {RESUME_DATA.contact.email ? (
-                <Button
-                  className="h-8 w-8"
-                  variant="outline"
-                  size="icon"
-                  asChild
-                >
-                  <a href={`mailto:${RESUME_DATA.contact.email}`}>
-                    <MailIcon className="h-4 w-4" />
-                  </a>
-                </Button>
-              ) : null}
-              {RESUME_DATA.contact.tel ? (
-                <Button
-                  className="h-8 w-8"
-                  variant="outline"
-                  size="icon"
-                  asChild
-                >
-                  <a href={`tel:${RESUME_DATA.contact.tel}`}>
-                    <PhoneIcon className="h-4 w-4" />
-                  </a>
-                </Button>
-              ) : null}
-              {RESUME_DATA.contact.social.map((social) => (
-                <Button
-                  key={social.name}
-                  className="h-8 w-8"
-                  variant="outline"
-                  size="icon"
-                  asChild
-                >
-                  <a href={social.url}>
-                    <social.icon className="h-4 w-4" />
-                  </a>
-                </Button>
-              ))}
-            </div>
-            <div className="hidden flex-col gap-x-1 font-mono text-sm text-muted-foreground print:flex">
-              {RESUME_DATA.contact.email ? (
-                <a href={`mailto:${RESUME_DATA.contact.email}`}>
-                  <span className="underline">{RESUME_DATA.contact.email}</span>
-                </a>
-              ) : null}
-              {RESUME_DATA.contact.tel ? (
-                <a href={`tel:${RESUME_DATA.contact.tel}`}>
-                  <span className="underline">{RESUME_DATA.contact.tel}</span>
-                </a>
-              ) : null}
-            </div>
-          </div>
+function years(start: string, end: string) {
+  if (!start) return end;
+  return start === end ? start : `${start}–${end}`;
+}
 
-          <Avatar className="h-20 w-20 shrink-0 md:h-28 md:w-28">
-            <AvatarImage alt={RESUME_DATA.name} src={RESUME_DATA.avatarUrl} />
-            <AvatarFallback>{RESUME_DATA.initials}</AvatarFallback>
-          </Avatar>
-        </div>
-        <Section>
-          <h2 className="text-xl font-bold">Results</h2>
-          <ul className="space-y-2">
+export default function Page() {
+  const { contact } = RESUME_DATA;
+  return (
+    <main className="retro">
+      <header>
+        <h1>{RESUME_DATA.name}</h1>
+        <p className="muted">
+          IT Support and Robotics Technician ·{" "}
+          <a href={RESUME_DATA.locationLink}>{RESUME_DATA.location}</a>
+        </p>
+        <p>{RESUME_DATA.about}</p>
+        <p className="open-to">{RESUME_DATA.openTo}</p>
+        <p className="links">
+          {contact.email ? (
+            <>
+              <a href={`mailto:${contact.email}`}>email</a>
+              <span className="print-only"> {contact.email}</span>
+              {" · "}
+            </>
+          ) : null}
+          {contact.tel ? (
+            <>
+              <a href={`tel:${contact.tel}`}>phone</a>
+              <span className="print-only"> {contact.tel}</span>
+              {" · "}
+            </>
+          ) : null}
+          {contact.social.map((social) => (
+            <span key={social.name}>
+              <a href={social.url}>{social.name.toLowerCase()}</a>
+              {" · "}
+            </span>
+          ))}
+          <PrintButton />
+        </p>
+      </header>
+
+      <details>
+        <summary>Results</summary>
+        <div className="details-body">
+          <ul>
             {RESUME_DATA.results.map((result) => (
-              <li key={result.text} className="text-sm">
-                <span className="font-semibold">{result.text}</span>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {" "}
-                  · {result.company}
-                </span>
+              <li key={result.text}>
+                {result.text} <span className="muted">· {result.company}</span>
               </li>
             ))}
           </ul>
-        </Section>
-        <Section>
-          <h2 className="text-xl font-bold">Work Experience</h2>
-          {RESUME_DATA.work.map((work) => {
-            return (
-              <Card key={work.company}>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-base">
-                    <h3 className="inline-flex flex-wrap items-center gap-x-1 gap-y-1 font-semibold leading-none">
-                      {work.link ? (
-                        <a className="hover:underline" href={work.link}>
-                          {work.company}
-                        </a>
-                      ) : (
-                        <span>{work.company}</span>
-                      )}
+        </div>
+      </details>
 
-                      <span className="inline-flex gap-x-1">
-                        {work.badges.map((badge) => (
-                          <Badge
-                            variant="secondary"
-                            className="align-middle text-xs"
-                            key={badge}
-                          >
-                            {badge}
-                          </Badge>
-                        ))}
-                      </span>
-                    </h3>
-                    <div className="text-sm tabular-nums text-gray-500">
-                      {work.start === work.end
-                        ? work.start
-                        : `${work.start} - ${work.end}`}
-                    </div>
-                  </div>
+      <details>
+        <summary>Work</summary>
+        <div className="details-body">
+          {RESUME_DATA.work.map((work) => (
+            <div className="job" key={work.company}>
+              <div className="when">{years(work.start, work.end)}</div>
+              <div>
+                <div>
+                  <strong>{work.badges.join(", ")}</strong>,{" "}
+                  {work.link ? (
+                    <a href={work.link}>{work.company}</a>
+                  ) : (
+                    work.company
+                  )}{" "}
+                  <span className="muted">({work.title})</span>
+                </div>
+                <ul className="bullets">
+                  {work.bullets.map((bullet) => (
+                    <li key={bullet}>{bullet}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ))}
+          <p className="muted">{RESUME_DATA.earlierWork}</p>
+        </div>
+      </details>
 
-                  <h4 className="font-mono text-sm leading-none">
-                    {work.title}
-                  </h4>
-                </CardHeader>
-                <CardContent className="mt-2 text-xs">
-                  <ul className="list-disc space-y-1 pl-4">
-                    {work.bullets.map((bullet) => (
-                      <li key={bullet}>{bullet}</li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            );
-          })}
-          <p className="text-xs text-muted-foreground">
-            {RESUME_DATA.earlierWork}
-          </p>
-        </Section>
-        <Section>
-          <h2 className="text-xl font-bold">Education</h2>
-          {RESUME_DATA.education.map((education) => {
-            return (
-              <Card key={education.school}>
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-x-2 text-base">
-                    <h3 className="font-semibold leading-none">
-                      {education.school}
-                    </h3>
-                    <div className="text-sm tabular-nums text-gray-500">
-                      {education.start
-                        ? `${education.start} - ${education.end}`
-                        : education.end}
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="mt-2">{education.degree}</CardContent>
-              </Card>
-            );
-          })}
-        </Section>
-        <Section>
-          <h2 className="text-xl font-bold">Certifications</h2>
-          {RESUME_DATA.certifications.map((certification) => {
-            return (
-              <Card key={certification.name}>
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-x-2 text-base">
-                    <h3 className="font-semibold leading-none">
-                      {certification.name}
-                    </h3>
-                    <div className="text-sm tabular-nums text-gray-500">
-                      {certification.status}
-                    </div>
-                  </div>
-                </CardHeader>
-              </Card>
-            );
-          })}
-        </Section>
-        <Section>
-          <h2 className="text-xl font-bold">Skills</h2>
-          <div className="flex flex-wrap gap-1">
-            {RESUME_DATA.skills.map((skill) => {
-              return <Badge key={skill}>{skill}</Badge>;
-            })}
-          </div>
-        </Section>
+      <details>
+        <summary>Skills</summary>
+        <div className="details-body">
+          <p>{RESUME_DATA.skills.join(" · ")}</p>
+        </div>
+      </details>
 
-        <Section className="print-force-new-page scroll-mb-16">
-          <h2 className="text-xl font-bold">Projects</h2>
-          <div className="-mx-3 grid grid-cols-1 gap-3 print:grid-cols-3 print:gap-2 md:grid-cols-2 lg:grid-cols-3">
-            {RESUME_DATA.projects.map((project) => {
-              return (
-                <ProjectCard
-                  key={project.title}
-                  title={project.title}
-                  description={project.description}
-                  tags={project.techStack}
-                  link={"link" in project ? project.link.href : undefined}
-                />
-              );
-            })}
-          </div>
-        </Section>
-      </section>
+      <details>
+        <summary>Certifications &amp; education</summary>
+        <div className="details-body">
+          <ul>
+            {RESUME_DATA.certifications.map((c) => (
+              <li key={c.name}>
+                {c.name} <span className="muted">({c.status})</span>
+              </li>
+            ))}
+            {RESUME_DATA.education.map((e) => (
+              <li key={e.school}>
+                {e.degree}, {e.school}{" "}
+                <span className="muted">({years(e.start, e.end)})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
 
-      <CommandMenu
-        links={[
-          ...RESUME_DATA.contact.social.map((socialMediaLink) => ({
-            url: socialMediaLink.url,
-            title: socialMediaLink.name,
-          })),
-        ]}
-      />
+      <details>
+        <summary>Projects</summary>
+        <div className="details-body">
+          <ul>
+            {RESUME_DATA.projects.map((project) => (
+              <li key={project.title}>
+                {"link" in project ? (
+                  <a href={project.link.href}>{project.title}</a>
+                ) : (
+                  <strong>{project.title}</strong>
+                )}
+                : {project.description}{" "}
+                <span className="muted">[{project.techStack.join(", ")}]</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>Blog</summary>
+        <div className="details-body">
+          <ul>
+            {RESUME_DATA.blog.map((post) => (
+              <li key={post.href}>
+                <a href={post.href}>{post.title}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+      <OpenSectionsForPrint />
     </main>
   );
 }
