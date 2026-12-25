@@ -115,3 +115,17 @@ html:has(.retro), body:has(.retro) { background: #f5f2ea; }
   .retro .print-only { display: inline; }
   .retro a { color: inherit; }
 }
+.retro details { border-top: 1px dashed #8a8a8a; }
+.retro details:last-of-type { border-bottom: 1px dashed #8a8a8a; }
+.retro summary { cursor: pointer; font-weight: 600; padding: 12px 0; list-style: none; min-height: 24px; }
+.retro summary::-webkit-details-marker { display: none; }
+.retro summary::before { content: "[+] "; color: #555; }
+.retro details[open] > summary::before { content: "[-] "; }
+.retro summary:hover { color: #0000ee; }
+.retro summary:focus-visible { outline: 2px solid #0000ee; outline-offset: 2px; }
+.retro .details-body { padding: 0 0 16px; }
+.retro header { margin-bottom: 24px; }
+@media print {
+  .retro details { border: 0; }
+  .retro summary::before { content: ""; }
+}
