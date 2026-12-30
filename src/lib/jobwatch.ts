@@ -186,6 +186,10 @@ async function saveState(s: State) {
   await put(STATE_PATH, JSON.stringify(s), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true });
 }
 
+export async function lastRunAt() {
+  return (await loadState())?.lastRun || null;
+}
+
 export async function recentMatches(sinceIso: string) {
   const s = await loadState();
   return { lastRun: s?.lastRun || null, jobs: (s?.matches || []).filter((j) => j.firstSeen >= sinceIso) };
