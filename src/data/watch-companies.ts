@@ -9,27 +9,24 @@
 export type Ats = "greenhouse" | "lever" | "ashby";
 export type WatchCompany = { name: string; ats: Ats; board: string };
 
+// Removed after the first run (board not found under these names, Dec 30 2026):
+// Scout AI, Skild AI, Agility Robotics, Aurora, May Mobility, Kodiak, Anduril, Plaid.
+
 export const WATCH_COMPANIES: WatchCompany[] = [
   // Humanoid and robotics
   { name: "Figure", ats: "greenhouse", board: "figureai" },
   { name: "Formic", ats: "greenhouse", board: "formic" },
-  { name: "Scout AI", ats: "greenhouse", board: "scoutai" },
   { name: "Apptronik", ats: "greenhouse", board: "apptronik" },
-  { name: "Agility Robotics", ats: "lever", board: "agilityrobotics" },
   { name: "Tutor Intelligence", ats: "lever", board: "tutorintelligence" },
   { name: "1X", ats: "ashby", board: "1x" },
   { name: "Physical Intelligence", ats: "ashby", board: "physicalintelligence" },
-  { name: "Skild AI", ats: "ashby", board: "skild" },
   { name: "Dyna Robotics", ats: "ashby", board: "dyna-robotics" },
   { name: "Embo", ats: "ashby", board: "embo" },
   { name: "Watney", ats: "ashby", board: "watney" },
   // Autonomous vehicles
   { name: "Waymo", ats: "greenhouse", board: "waymo" },
   { name: "Nuro", ats: "greenhouse", board: "nuro" },
-  { name: "Aurora", ats: "greenhouse", board: "aurorainnovation" },
   { name: "Zoox", ats: "lever", board: "zoox" },
-  { name: "Kodiak", ats: "lever", board: "kodiak" },
-  { name: "May Mobility", ats: "ashby", board: "maymobility" },
   // Data centers and AI infrastructure
   { name: "CoreWeave", ats: "greenhouse", board: "coreweave" },
   { name: "Gimlet Labs", ats: "ashby", board: "gimlet" },
@@ -40,11 +37,9 @@ export const WATCH_COMPANIES: WatchCompany[] = [
   { name: "Databricks", ats: "greenhouse", board: "databricks" },
   { name: "Samsara", ats: "greenhouse", board: "samsara" },
   { name: "Verkada", ats: "greenhouse", board: "verkada" },
-  { name: "Anduril", ats: "greenhouse", board: "anduril" },
   { name: "Brave", ats: "greenhouse", board: "brave" },
   { name: "Faire", ats: "greenhouse", board: "faire" },
   { name: "Flexport", ats: "greenhouse", board: "flexport" },
-  { name: "Plaid", ats: "lever", board: "plaid" },
   { name: "OpenAI", ats: "ashby", board: "openai" },
   { name: "Cognition", ats: "ashby", board: "cognition" },
   { name: "Socure", ats: "ashby", board: "socure" },

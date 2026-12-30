@@ -35,9 +35,9 @@ const TIMEOUT_MS = 9000;
 const TITLE_IN =
   /\b(it|help ?desk|service ?desk|desktop|end ?user|technical support|tech support|support (engineer|specialist|technician|analyst)|systems? admin|sysadmin|workplace|av|audio.?visual|robot|robotics|field service|field technician|service technician|fleet|teleop|data cent(er|re)|hardware (technician|operations)|deployment technician|maintenance technician|lab technician|test technician)\b/i;
 const TITLE_OUT =
-  /\b(director|vice president|vp|head of|principal|staff|manager|intern|internship|counsel|attorney|recruiter|sales|account executive|marketing|software engineer|machine learning|research|scientist|designer|product manager|finance|accountant|legal|phd)\b/i;
+  /\b(director|vice president|vp|head of|principal|staff|manager|intern|internship|counsel|attorney|recruiter|sales|account executive|marketing|software engineer|machine learning|research|researcher|scientist|designer|product manager|finance|accountant|legal|phd|mechanical|firmware|pcb|layout|electrical engineer|robotics engineer|robot learning|learning engineer|ai |simulation|actuation|sim-to-real|controls engineer|perception|billing|subscriptions)\b/i;
 const NON_US =
-  /\b(canada|toronto|vancouver|montreal|united kingdom|uk|london|ireland|dublin|germany|berlin|munich|france|paris|netherlands|amsterdam|spain|poland|israel|tel aviv|india|bangalore|bengaluru|hyderabad|japan|tokyo|singapore|australia|sydney|korea|seoul|taiwan|china|mexico|brazil|argentina|philippines|switzerland|zurich|sweden|norway|denmark)\b/i;
+  /\b(canada|toronto|vancouver|montreal|united kingdom|uk|london|ireland|dublin|germany|berlin|munich|france|paris|netherlands|amsterdam|spain|poland|israel|tel aviv|india|bangalore|bengaluru|hyderabad|japan|tokyo|singapore|australia|sydney|korea|seoul|taiwan|china|mexico|brazil|brasil|são paulo|sao paulo|argentina|philippines|switzerland|zurich|sweden|norway|denmark)\b/i;
 
 function keep(r: Raw) {
   if (!TITLE_IN.test(r.title) || TITLE_OUT.test(r.title)) return false;
@@ -192,7 +192,8 @@ export async function lastRunAt() {
 
 export async function recentMatches(sinceIso: string) {
   const s = await loadState();
-  return { lastRun: s?.lastRun || null, jobs: (s?.matches || []).filter((j) => j.firstSeen >= sinceIso) };
+  // Re-apply the current filters, so stored matches follow later filter fixes.
+  return { lastRun: s?.lastRun || null, jobs: (s?.matches || []).filter((j) => j.firstSeen >= sinceIso && keep({ id: j.key, title: j.title, location: j.location, remote: j.remote, url: j.url, postedAt: j.postedAt, pay: j.pay, text: "" })) };
 }
 
 // ---------- the run ----------
