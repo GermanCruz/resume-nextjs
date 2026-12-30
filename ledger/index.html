@@ -82,6 +82,14 @@ header.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
 .notice strong { color: var(--warn); }
 .notice.info { background: var(--accent-soft); }
 .notice.info strong { color: var(--accent); }
+.today { border-color: var(--accent); }
+.today .trow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.today .trow:first-of-type { border-top: 0; }
+.today .tname { min-width: 0; flex: 1 1 240px; cursor: pointer; }
+.today .tname b { font-weight: 600; }
+.today .tname small { display: block; color: var(--muted); font-size: 13px; }
+.today .tacts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.today .tline { font-size: 14px; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .toolbar .search { flex: 1 1 240px; min-width: 0; }
@@ -229,6 +237,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
   </div>
 
   <section id="view-apps" class="docs">
+    <div class="card today" id="today" hidden></div>
     <div class="pipeline" id="pipeline"></div>
     <div class="toolbar">
       <input class="search" type="search" id="q" placeholder="Search company, role, notes, posting text…" aria-label="Search applications">
@@ -241,6 +250,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
         <option value="fit-desc">Best fit</option>
       </select>
       <label class="check"><input type="checkbox" id="minpay"> $45/hr and up</label>
+      <label class="check"><input type="checkbox" id="closed"> Show closed</label>
       <label class="check"><input type="checkbox" id="history"> Show history</label>
       <button class="btn" id="export">Export CSV</button>
       <button class="btn primary" id="add-app">+ Log application</button>
@@ -296,7 +306,7 @@ const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "O
 const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
 
 let db = null, assets = null, downloads = null, sample = null;
-let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [];
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [], bounces = [];
 const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
 function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
 const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
@@ -418,6 +428,7 @@ function filteredApps() {
   const q = norm($("#q").value);
   let list = $("#history").checked ? apps.slice() : apps.filter(a => !a.archived);
   if (stageFilter) { const st = STAGES.find(s => s.key === stageFilter); list = list.filter(a => st.match.includes(a.status)); }
+  else if (!$("#closed").checked && !q) list = list.filter(a => !CLOSED.includes(a.status));
   if ($("#minpay").checked) list = list.filter(a => { const p = a._pay || a._payEst; return p && p.max >= PAY_FLOOR; });
   if (q) list = list.filter(a => a._s.includes(q));
   const sort = $("#sort").value;
@@ -431,7 +442,53 @@ function filteredApps() {
   return list;
 }
 
+const CLOSED = ["rejected", "withdrawn", "noresponse"];
+const savedAge = (a) => daysSince(a.lastStatusDate || (a.createdAt ? new Date(a.createdAt).toISOString().slice(0, 10) : ""));
+const mayBeClosed = (a) => a.status === "saved" && (savedAge(a) ?? 0) > 14;
+const staleTag = (a) => mayBeClosed(a) ? `<span class="tag" title="Saved ${savedAge(a)} days ago. Check the posting is still open.">May be closed</span>` : "";
+const applyBtn = (a) => canWrite && a.status === "saved" ? `<button class="btn small primary" data-act="apply" data-id="${esc(a.id)}" title="Copies your tracked resume link, opens the posting and marks it applied">${safeUrl(a.url) ? "Apply" : "Mark applied"}</button>` : "";
+let lastApply = null;
+
+function renderToday() {
+  const el = $("#today"); if (!el) return;
+  const saved = apps.filter(a => !a.archived && !a.example && a.status === "saved");
+  const score = (a) => (a._fit ?? 5) * (((a._pay || a._payEst)?.max) ?? 40) * (mayBeClosed(a) ? 0.8 : 1);
+  const next = saved.slice().sort((x, y) => score(y) - score(x)).slice(0, 5);
+  const due = recruiters.filter(r => r.nextCheckIn && r.nextCheckIn <= today() && r.tier !== "declined");
+  const soon = apps.filter(a => a.nextInterview && a.nextInterview >= today() && daysSince(a.nextInterview) >= -7).sort((x, y) => x.nextInterview.localeCompare(y.nextInterview));
+  if (!next.length && !due.length && !soon.length && !lastApply) { el.hidden = true; return; }
+  el.hidden = false;
+  const undo = lastApply ? `<div class="tline">Marked <b>${esc(lastApply.company)}</b> applied and copied your resume link. <button class="btn small" data-act="undo-apply">Undo</button></div>` : "";
+  const iv = soon.map(a => `<div class="tline">📅 Interview with <b>${esc(a.company)}</b> ${a.nextInterview === today() ? "today" : esc(shortDate(a.nextInterview))}. <a href="#" data-act="open-app" data-id="${esc(a.id)}">Open notes</a></div>`).join("");
+  const rec = due.length ? `<div class="tline">🤝 ${due.length} recruiter${due.length === 1 ? "" : "s"} due a check-in. <button class="btn small" data-view="recruiters">See recruiters</button></div>` : "";
+  const jobs = next.map(a => { const p = a._pay || a._payEst; const meta = [a.role, a.location, p ? fmtHr(p) : "pay not listed", a._fit !== null ? `fit ${a._fit}/10` : ""].filter(Boolean).map(esc).join(" · ");
+    return `<div class="trow"><div class="tname" data-act="open-app" data-id="${esc(a.id)}"><b>${esc(a.company)}</b> ${staleTag(a)}<small>${meta}</small></div><div class="tacts">${applyBtn(a)}</div></div>`; }).join("");
+  el.innerHTML = `<h3>Do today</h3>${undo}${iv}${rec}${jobs ? `<div class="k muted" style="font-size:13px">Apply next: your best saved jobs by fit and pay (${saved.length} saved in all)</div>${jobs}` : ""}`;
+}
+
+async function applyNow(id) {
+  const a = apps.find(x => x.id === id); if (!a) return;
+  const url = safeUrl(a.url);
+  let copied = true; try { navigator.clipboard.writeText(trackUrl(a)).catch(() => {}); } catch (_) { copied = false; }
+  if (url) window.open(url, "_blank", "noopener,noreferrer");
+  const prev = { status: a.status, history: a.history || [], lastStatusDate: a.lastStatusDate || "", dateApplied: a.dateApplied || "" };
+  await quickStatus(id, "applied");
+  lastApply = { id, company: a.company, prev };
+  renderToday();
+  if (!copied) toast("Marked applied. Copy your resume link from the application.");
+}
+
+async function undoApply() {
+  const u = lastApply; if (!u) return;
+  const a = apps.find(x => x.id === u.id); lastApply = null;
+  if (!a) { renderToday(); return; }
+  const body = strip(a); Object.assign(body, u.prev); body.updatedAt = Date.now();
+  try { await db.collection("applications").doc(u.id).set(body); toast(`${a.company} is back in Saved`); } catch (e) { toast(writeErrorText(e)); }
+  renderToday();
+}
+
 function renderList() {
+  renderToday();
   const el = $("#list");
   if (!apps.length) {
     el.innerHTML = `<div class="empty"><h2>No applications logged yet</h2><p>Log each job as you apply. Paste the posting text in too, so you still have it after the listing comes down.</p>${canWrite ? '<button class="btn primary" data-act="add">+ Log your first application</button>' : ''}</div>`;
@@ -439,7 +496,9 @@ function renderList() {
   }
   const list = filteredApps();
   const head = `<div class="row head"><span>Company &amp; role</span><span>Location</span><span>Applied</span><span>Resume / cover letter</span><span>Status</span></div>`;
-  if (!list.length) { el.innerHTML = head + `<div class="empty"><p>No applications match this filter.</p></div>`; return; }
+  const hiddenN = !stageFilter && !$("#closed").checked && !norm($("#q").value) ? apps.filter(a => ($("#history").checked || !a.archived) && CLOSED.includes(a.status)).length : 0;
+  const foot = hiddenN ? `<div class="empty" style="padding:12px"><p class="muted" style="margin:0">${hiddenN} closed (no response, rejected, withdrawn) hidden. <a href="#" data-act="show-closed">Show them</a></p></div>` : "";
+  if (!list.length) { el.innerHTML = head + `<div class="empty"><p>No applications match this filter.</p></div>` + foot; return; }
   el.innerHTML = head + list.map(a => {
     const r = docById(a.resumeId), c = docById(a.coverId);
     const cover = a.coverMode === "custom" ? "Custom letter" : a.coverMode === "none" || !a.coverMode ? "No letter" : (c ? c.name : "Missing version");
@@ -450,9 +509,9 @@ function renderList() {
       <div class="cell loc">${esc(a.location || "—")}</div>
       <div class="cell dt mono">${a.dateApplied ? fmtDate(a.dateApplied) : '<span class="muted">Not yet</span>'}</div>
       <div class="cell mat">${esc(r ? r.name : (a.resumeId ? "Missing version" : "No resume"))} <span class="muted">·</span> ${esc(cover)}${extra}</div>
-      <div class="st flags"><span class="pill s-${esc(a.status)}">${esc(STATUS_LABEL[a.status] || a.status)}</span>${interviewTag(a)}${openedTag(a)}</div>
+      <div class="st flags"><span class="pill s-${esc(a.status)}">${esc(STATUS_LABEL[a.status] || a.status)}</span>${staleTag(a)}${interviewTag(a)}${openedTag(a)}${applyBtn(a)}</div>
     </div>`;
-  }).join("");
+  }).join("") + foot;
 }
 
 function renderMomentum() {
@@ -504,7 +563,7 @@ function jobPool() {
   const key = (x) => norm(x.company) + "|" + norm(x.role);
   const seen = new Set(); const pool = [];
   const add = (x, extra) => pool.push({ company: x.company, role: x.role, location: x.location || "", workMode: x.workMode || "", industry: x.industry || "", companyType: x.companyType || "", url: x.url || "", _pay: x._pay, _skills: x._skills, _raw: Array.isArray(x.skills) ? x.skills : [], ...extra });
-  for (const a of apps) if (!a.example && (a.posting || a.skills?.length)) { seen.add(key(a)); add(a, { roleType: roleType(a), date: a.dateApplied || a.lastStatusDate || "", from: "ledger", shortlisted: true, fit: a._fit }); }
+  for (const a of apps) if (!a.example && (a.posting || a.skills?.length)) { seen.add(key(a)); add(a, { roleType: roleType(a), date: a.dateApplied || a.lastStatusDate || "", from: "ledger", status: a.status, shortlisted: true, fit: a._fit }); }
   for (const m of market) if (!seen.has(key(m))) { seen.add(key(m)); add(m, { roleType: m.roleType || roleType(m), date: m.date || "", from: "sweep", shortlisted: !!m.shortlisted, fit: null }); }
   return pool;
 }
@@ -584,7 +643,8 @@ function renderInsights() {
   const matched = pool.map(j => ({ ...j, _m: matchOf(j) })).filter(j => j._m);
   const mBands = [["75–100% match", 75, 101], ["50–74% match", 50, 75], ["Under 50%", 0, 50]].map(([k, lo, hi]) => ({ k, v: matched.filter(j => j._m.pct >= lo && j._m.pct < hi).length }));
   const avgMatch = matched.length ? Math.round(avg(matched.map(j => j._m.pct))) : null;
-  const best = matched.filter(j => !j._pay || j._pay.max >= PAY_FLOOR).sort((a, b) => b._m.pct - a._m.pct || (b._pay?.max ?? 0) - (a._pay?.max ?? 0)).slice(0, 6);
+  const freshFrom = addDays(today(), -14);
+  const best = matched.filter(j => j.from === "ledger" ? j.status === "saved" : (j.date && j.date >= freshFrom)).filter(j => !j._pay || j._pay.max >= PAY_FLOOR).sort((a, b) => b._m.pct - a._m.pct || (b._pay?.max ?? 0) - (a._pay?.max ?? 0)).slice(0, 6);
 
   // pay
   const bandRows = PAY_BANDS.map(([k, lo, hi]) => ({ k, v: paidPool.filter(j => j._pay.max >= lo && j._pay.max < hi).length, color: lo >= PAY_FLOOR ? "var(--good)" : "" }));
@@ -665,7 +725,7 @@ function renderInsights() {
     </div>`)}
     ${sect("jobs", "Jobs to go after", `
     <div class="card"><h3>Best-matched jobs at your pay floor</h3>
-      ${best.length ? best.map(j => `<div class="material"><div style="min-width:0"><div class="k">${j._m.pct}% match · ${esc(j.roleType)}${j._pay ? ` · up to $${Math.round(j._pay.max)}/hr` : " · pay not listed"}${placeOf(j) ? ` · ${esc(placeOf(j))}` : ""}</div><div class="v">${safeUrl(j.url) ? linkOr(j.url, `${j.role} — ${j.company}`) : esc(`${j.role} — ${j.company}`)}</div>${j._m.missing.length ? `<div class="muted" style="font-size:13px">Missing: ${esc(j._m.missing.join(", "))}</div>` : `<div class="muted" style="font-size:13px">You have every listed skill.</div>`}</div></div>`).join("") : note("Fills in as postings with skills get logged.")}
+      ${best.length ? best.map(j => `<div class="material"><div style="min-width:0"><div class="k">${j._m.pct}% match · ${esc(j.roleType)}${j._pay ? ` · up to $${Math.round(j._pay.max)}/hr` : " · pay not listed"}${placeOf(j) ? ` · ${esc(placeOf(j))}` : ""}</div><div class="v">${safeUrl(j.url) ? linkOr(j.url, `${j.role} — ${j.company}`) : esc(`${j.role} — ${j.company}`)}</div>${j._m.missing.length ? `<div class="muted" style="font-size:13px">Missing: ${esc(j._m.missing.join(", "))}</div>` : `<div class="muted" style="font-size:13px">You have every listed skill.</div>`}</div></div>`).join("") : note("No saved or recent (last 14 days) jobs at your pay floor yet. Fills in as new postings get logged.")}
     </div>
     <div class="cards">
       <div class="card"><h3>Highest-paying jobs seen</h3>
@@ -755,6 +815,7 @@ function renderInsights() {
 }
 
 const JOBS = [["gmail", "Gmail sync"], ["links", "Link sync"], ["backup", "Backup"], ["market", "Market sampler"]];
+const JOB_MAX_H = { links: 24 * 8, matches: 80 };
 function renderHealth() {
   const el = $("#health"); if (!el) return;
   const jobs = health?.jobs || {};
@@ -763,8 +824,10 @@ function renderHealth() {
   el.innerHTML = `<b>Background jobs</b>` + JOBS.map(([k, label]) => {
     const j = jobs[k]; if (!j) return `<span>${esc(label)}: <span class="stale">not run yet</span></span>`;
     const ageH = j.lastRun ? (Date.now() - Date.parse(j.lastRun)) / 3600000 : 1e9;
-    const cls = j.ok === false ? "bad" : ageH > 36 ? "stale" : "ok";
-    const word = j.ok === false ? "failed" : ageH > 36 ? "late" : "OK";
+    const maxH = JOB_MAX_H[k] || 36;
+    const blocked = j.ok !== false && /rate limit|refused/i.test(j.note || "") && /^0 /.test(String(j.note || ""));
+    const cls = j.ok === false ? "bad" : (ageH > maxH || blocked) ? "stale" : "ok";
+    const word = j.ok === false ? "failed" : blocked ? "blocked, nothing added" : ageH > maxH ? "late" : "OK";
     const when = j.lastRun ? new Date(j.lastRun).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
     return `<span title="${esc(j.note || "")}">${esc(label)}: <span class="${cls}">${word}</span>${when ? ` · ${esc(when)}` : ""}${j.note && j.ok === false ? ` · ${esc(String(j.note).slice(0, 80))}` : ""}</span>`;
   }).join("");
@@ -860,6 +923,7 @@ Don't invent statistics. Be direct.`;
 const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const TIER = { placed: "Placed you before", submitted: "Submitted you before", new: "New contact" };
 function renderRecruiters() {
+  renderToday();
   const el = $("#reclist"); if (!el) return;
   if (!recruiters.length) { el.innerHTML = `<div class="empty"><p>No recruiters yet.</p></div>`; return; }
   const order = { placed: 0, submitted: 1, new: 2 };
@@ -872,7 +936,7 @@ function renderRecruiters() {
     return `<div class="row rec" data-rec="${esc(r.id)}">
       <div class="co">${esc(r.name)} <span class="muted" style="font-weight:400">· ${esc(r.agency)}</span><small>${esc(TIER[r.tier] || "")}${r.context ? ` · ${esc(r.context)}` : ""}</small></div>
       <div class="cell mono">${r.lastContact ? `Last: ${esc(shortDate(r.lastContact))}` : "Not contacted"}</div>
-      <div class="flags">${due}${opened}${r.note ? `<span class="tag ex" title="${esc(r.note)}">Note</span>` : ""}</div>
+      <div class="flags">${(() => { const key = String(r.agency || "").toLowerCase().replace(/[^a-z0-9]/g, ""); const hit = key.length >= 4 && bounces.find(b => String(b.to || "").split("@")[1]?.toLowerCase().replace(/[^a-z0-9]/g, "").includes(key)); return hit ? `<span class="tag" style="background:var(--bad-soft);color:var(--bad)" title="${esc(`${hit.date || ""}: ${hit.reason || "bounced"}`)}">Email bounced</span>` : ""; })()}${due}${opened}${r.note ? `<span class="tag ex" title="${esc(r.note)}">Note</span>` : ""}</div>
       <div class="flags" style="justify-content:flex-end">${url ? `<button class="btn small" data-act="copy-link" data-url="${esc(url)}">Copy link</button>` : ""}${canWrite ? `<button class="btn small" data-act="rec-contacted" data-id="${esc(r.id)}">Contacted today</button>` : ""}</div>
     </div>`;
   }).join("");
@@ -1192,6 +1256,10 @@ document.addEventListener("click", async (e) => {
   const act = t.dataset.act;
   if (act === "copy-link") { try { await navigator.clipboard.writeText(t.dataset.url); toast("Link copied"); } catch (_) { toast("Select the link above and copy it"); } return; }
   if (act === "rec-contacted") { t.disabled = true; await recContacted(t.dataset.id); return; }
+  if (act === "apply") { e.preventDefault(); t.disabled = true; await applyNow(t.dataset.id); return; }
+  if (act === "undo-apply") { t.disabled = true; await undoApply(); return; }
+  if (act === "open-app") { e.preventDefault(); showApp(t.dataset.id); return; }
+  if (act === "show-closed") { e.preventDefault(); $("#closed").checked = true; renderList(); return; }
   if (act === "close") closeDrawer();
   if (act === "add") editApp(null);
   if (act === "add-doc") editDoc(null);
@@ -1215,6 +1283,7 @@ $("#q").addEventListener("input", debounce(renderList, 180));
 $("#sort").addEventListener("change", renderList);
 $("#minpay").addEventListener("change", renderList);
 $("#history").addEventListener("change", renderList);
+$("#closed").addEventListener("change", renderList);
 $("#clear-examples").addEventListener("click", async () => {
   const btn = $("#clear-examples"); btn.disabled = true;
   try {
@@ -1261,7 +1330,7 @@ renderAll();
   const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
   db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
-  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; renderRecruiters(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const bv = s.docs.find(d => d.id === "bounces"); bounces = bv && Array.isArray(bv.data().items) ? bv.data().items : []; renderRecruiters(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
   db.collection("recruiters").onSnapshot(s => { recruiters = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRecruiters(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();

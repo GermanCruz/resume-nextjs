@@ -1,0 +1,23 @@
+name: Job watch
+
+# Every hour, ask the site to check the job boards in
+# src/data/watch-companies.ts for new roles. The work runs on Vercel
+# (/api/job-watch); this only triggers it, so each run takes a few seconds
+# of GitHub Actions time. No secret is needed: the site runs the watcher at
+# most once every 25 minutes for unauthenticated calls.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the watcher
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://resume-nextjs-three.vercel.app' }}
+        run: curl -fsS --max-time 90 "$SITE_URL/api/job-watch"; echo

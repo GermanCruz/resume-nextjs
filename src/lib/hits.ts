@@ -23,10 +23,10 @@ export function classify(h: Headers, self: boolean): HitKind {
   return "person";
 }
 
-export async function recordHit(code: string, h: Headers, self = false, engaged = false) {
-  if (!CODE_RE.test(code) || !process.env.BLOB_READ_WRITE_TOKEN) return;
+export async function recordHit(code: string, h: Headers, self = false, engaged = false): Promise<HitKind | null> {
+  if (!CODE_RE.test(code) || !process.env.BLOB_READ_WRITE_TOKEN) return null;
   const base = classify(h, self);
-  if (engaged && base !== "person") return;
+  if (engaged && base !== "person") return null;
   const kind: HitKind = engaged ? "engaged" : base;
   const country = (h.get("x-vercel-ip-country") || "xx").toLowerCase().replace(/[^a-z]/g, "").slice(0, 2) || "xx";
   const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim();
@@ -52,6 +52,7 @@ export async function recordHit(code: string, h: Headers, self = false, engaged 
     addRandomSuffix: false,
     allowOverwrite: true,
   });
+  return kind;
 }
 
 type CodeStats = {
