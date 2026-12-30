@@ -83,6 +83,17 @@ header.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
 .notice.info { background: var(--accent-soft); }
 .notice.info strong { color: var(--accent); }
 .today { border-color: var(--accent); }
+.evcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; }
+.evcard .evtop { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: baseline; }
+.evcard .evname { font-weight: 600; font-size: 16px; }
+.evcard .evmeta { color: var(--muted); font-size: 13.5px; }
+.evcard .evacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.evcard .people { display: grid; gap: 4px; font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pill.e-suggested { background: var(--neutral-soft); color: var(--muted); }
+.pill.e-interested { background: var(--accent-soft); color: var(--accent); }
+.pill.e-registered { background: var(--warn-soft); color: var(--warn); }
+.pill.e-attended { background: var(--good-soft); color: var(--good); }
+.pill.e-skipped { background: var(--neutral-soft); color: var(--muted); }
 .today .trow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .today .trow:first-of-type { border-top: 0; }
 .today .tname { min-width: 0; flex: 1 1 240px; cursor: pointer; }
@@ -225,6 +236,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
       <button id="tab-apps" role="tab" aria-selected="true" data-view="apps">Applications</button>
       <button id="tab-docs" role="tab" aria-selected="false" data-view="docs">Resumes &amp; letters</button>
       <button id="tab-recruiters" role="tab" aria-selected="false" data-view="recruiters">Recruiters</button>
+      <button id="tab-events" role="tab" aria-selected="false" data-view="events">Events</button>
       <button id="tab-insights" role="tab" aria-selected="false" data-view="insights">Insights</button>
     </div>
   </header>
@@ -271,6 +283,14 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
     <div id="reclist" class="list"></div>
   </section>
 
+  <section id="view-events" class="docs" hidden>
+    <div class="toolbar" style="justify-content: space-between">
+      <p class="muted" style="margin:0; max-width:64ch">Hiring fairs, open houses and meetups. Each event has its own resume link and QR code, so you can see who from that event read your resume. Follow up with everyone you meet within 48 hours.</p>
+      <button class="btn primary" data-act="add-event">+ Add event</button>
+    </div>
+    <div id="evlist" class="docs"></div>
+  </section>
+
   <section id="view-insights" class="docs" hidden>
     <div id="health" class="healthline" hidden></div>
     
@@ -306,7 +326,9 @@ const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "O
 const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
 
 let db = null, assets = null, downloads = null, sample = null;
-let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [], bounces = [];
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [], bounces = [], events = [];
+const EV_STATUS = [["suggested", "Suggested"], ["interested", "Interested"], ["registered", "Registered"], ["attended", "Attended"], ["skipped", "Skipped"]];
+const EV_KINDS = ["Hiring fair", "Company hiring day / open house", "Agency hiring event", "Meetup", "Conference / expo", "Other"];
 const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
 function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
 const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
@@ -456,11 +478,14 @@ function renderToday() {
   const next = saved.slice().sort((x, y) => score(y) - score(x)).slice(0, 5);
   const due = recruiters.filter(r => r.nextCheckIn && r.nextCheckIn <= today() && r.tier !== "declined");
   const soon = apps.filter(a => a.nextInterview && a.nextInterview >= today() && daysSince(a.nextInterview) >= -7).sort((x, y) => x.nextInterview.localeCompare(y.nextInterview));
-  if (!next.length && !due.length && !soon.length && !lastApply) { el.hidden = true; return; }
+  if (!next.length && !due.length && !soon.length && !lastApply && !events.some(e => e.date && ["interested", "registered", "attended"].includes(e.status) && Math.abs(daysSince(e.date)) <= 7)) { el.hidden = true; return; }
   el.hidden = false;
   const undo = lastApply ? `<div class="tline">Marked <b>${esc(lastApply.company)}</b> applied and copied your resume link. <button class="btn small" data-act="undo-apply">Undo</button></div>` : "";
   const iv = soon.map(a => `<div class="tline">📅 Interview with <b>${esc(a.company)}</b> ${a.nextInterview === today() ? "today" : esc(shortDate(a.nextInterview))}. <a href="#" data-act="open-app" data-id="${esc(a.id)}">Open notes</a></div>`).join("");
-  const rec = due.length ? `<div class="tline">🤝 ${due.length} recruiter${due.length === 1 ? "" : "s"} due a check-in. <button class="btn small" data-view="recruiters">See recruiters</button></div>` : "";
+  const evSoon = events.filter(e => e.date && e.date >= today() && daysSince(e.date) >= -7 && ["interested", "registered"].includes(e.status)).sort((x, y) => x.date.localeCompare(y.date));
+  const evFollow = events.filter(e => e.status === "attended" && e.date && daysSince(e.date) <= 4 && (e.people || []).some(p => !p.followedUp));
+  const evl = evSoon.map(e => `<div class="tline">🎟️ <b>${esc(e.name)}</b> ${e.date === today() ? "today" : esc(shortDate(e.date))}${e.status === "interested" ? " · not registered yet" : ""}. <button class="btn small" data-view="events">Prep</button></div>`).join("") + evFollow.map(e => `<div class="tline">✉️ Follow up with ${(e.people || []).filter(p => !p.followedUp).length} people from <b>${esc(e.name)}</b>. <button class="btn small" data-view="events">See them</button></div>`).join("");
+  const rec = evl + (due.length ? `<div class="tline">🤝 ${due.length} recruiter${due.length === 1 ? "" : "s"} due a check-in. <button class="btn small" data-view="recruiters">See recruiters</button></div>` : "");
   const jobs = next.map(a => { const p = a._pay || a._payEst; const meta = [a.role, a.location, p ? fmtHr(p) : "pay not listed", a._fit !== null ? `fit ${a._fit}/10` : ""].filter(Boolean).map(esc).join(" · ");
     return `<div class="trow"><div class="tname" data-act="open-app" data-id="${esc(a.id)}"><b>${esc(a.company)}</b> ${staleTag(a)}<small>${meta}</small></div><div class="tacts">${applyBtn(a)}</div></div>`; }).join("");
   el.innerHTML = `<h3>Do today</h3>${undo}${iv}${rec}${jobs ? `<div class="k muted" style="font-size:13px">Apply next: your best saved jobs by fit and pay (${saved.length} saved in all)</div>${jobs}` : ""}`;
@@ -942,6 +967,101 @@ function renderRecruiters() {
   }).join("");
 }
 
+/* ---------- events ---------- */
+const evCode = (e) => e.trackCode || ("ev-" + norm(e.name).replace(/ /g, "-").slice(0, 30) + "-" + String(e.date || "").slice(5).replace("-", "")).replace(/-+$/, "");
+function renderEvents() {
+  renderToday();
+  const el = $("#evlist"); if (!el) return;
+  if (!events.length) { el.innerHTML = `<div class="list"><div class="empty"><h2>No events yet</h2><p>Add hiring fairs, company open houses and meetups. The weekly event finder adds suggestions here too.</p>${canWrite ? '<button class="btn primary" data-act="add-event">+ Add event</button>' : ''}</div></div>`; return; }
+  const up = events.filter(e => !e.date || e.date >= today()).filter(e => e.status !== "skipped").sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  const past = events.filter(e => e.date && e.date < today() || e.status === "skipped").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const card = (e) => {
+    const code = evCode(e); const link = `${RESUME_SITE}/r/${code}`; const st = linkViews?.codes?.[code];
+    const reads = st?.person ? `<span class="tag good">${st.person} resume open${st.person === 1 ? "" : "s"} from this event</span>` : "";
+    const people = (e.people || []).map((p, i) => `<div>${p.followedUp ? "✅" : "⬜"} <b>${esc(p.name)}</b>${p.role || p.company ? ` · ${esc([p.role, p.company].filter(Boolean).join(", "))}` : ""}${p.contact ? ` · <span class="mono">${esc(p.contact)}</span>` : ""}${p.note ? ` <span class="muted">— ${esc(p.note)}</span>` : ""} ${canWrite && !p.followedUp ? `<button class="btn small" data-act="ev-followed" data-id="${esc(e.id)}" data-i="${i}">Followed up</button>` : ""}</div>`).join("");
+    const quick = canWrite ? EV_STATUS.filter(([k]) => k !== e.status && k !== "suggested").map(([k, l]) => `<button class="btn small" data-act="ev-status" data-id="${esc(e.id)}" data-status="${k}">${l}</button>`).join("") : "";
+    return `<div class="evcard">
+      <div class="evtop"><div class="evname">${esc(e.name)} <span class="pill e-${esc(e.status || "interested")}">${esc((EV_STATUS.find(s => s[0] === e.status) || [, "Interested"])[1])}</span></div><div class="mono">${e.date ? esc(fmtDate(e.date)) : "Date TBD"}${e.time ? ` · ${esc(e.time)}` : ""}</div></div>
+      <div class="evmeta">${esc([e.kind, e.place, e.hiring ? `Hiring: ${e.hiring}` : "", e.cost].filter(Boolean).join(" · "))}</div>
+      ${e.notes ? `<div class="evmeta">${esc(e.notes)}</div>` : ""}${reads}
+      <div class="evacts">${safeUrl(e.url) ? `<a class="btn small" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">Event page</a>` : ""}<button class="btn small" data-act="copy-link" data-url="${esc(link)}">Copy resume link</button><a class="btn small" href="${esc(RESUME_SITE)}/qr/${esc(code)}" target="_blank" rel="noopener noreferrer">QR code to print</a>${canWrite ? `<button class="btn small" data-act="ev-person" data-id="${esc(e.id)}">+ Person I met</button><button class="btn small" data-act="edit-event" data-id="${esc(e.id)}">Edit</button>` : ""}${quick}</div>
+      ${people ? `<div class="people">${people}</div>` : ""}
+    </div>`;
+  };
+  el.innerHTML = (up.length ? `<div class="docgroup"><h3>Coming up</h3>${up.map(card).join("")}</div>` : `<div class="list"><div class="empty"><p>Nothing coming up. Add an event or wait for the weekly finder.</p></div></div>`) + (past.length ? `<details class="docgroup"><summary class="muted" style="cursor:pointer">Past and skipped (${past.length})</summary>${past.map(card).join("")}</details>` : "");
+}
+
+function editEvent(id) {
+  const e = id ? events.find(x => x.id === id) : { status: "interested", kind: "Hiring fair" };
+  openDrawer(`
+    <div class="drawer-head"><div><h2>${id ? "Edit event" : "Add an event"}</h2><div class="sub">Hiring fair, open house or meetup.</div></div><button class="btn small" data-act="close">Cancel</button></div>
+    <form class="drawer-body grid" id="ev-form" novalidate>
+      <div class="field"><label for="e-name">Name *</label><input type="text" id="e-name" value="${esc(e.name)}" placeholder="Robotics technician hiring event"></div>
+      <div class="two"><div class="field"><label for="e-date">Date</label><input type="date" id="e-date" value="${esc(e.date)}"></div><div class="field"><label for="e-time">Time</label><input type="text" id="e-time" value="${esc(e.time)}" placeholder="10 AM–2 PM"></div></div>
+      <div class="two"><div class="field"><label for="e-kind">Kind</label><select id="e-kind">${EV_KINDS.map(k => `<option ${e.kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></div><div class="field"><label for="e-status">Status</label><select id="e-status">${EV_STATUS.map(([k, l]) => `<option value="${k}" ${(e.status || "interested") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+      <div class="field"><label for="e-place">Place</label><input type="text" id="e-place" value="${esc(e.place)}" placeholder="Tri-Valley Career Center, Pleasanton"></div>
+      <div class="field"><label for="e-hiring">Who's hiring</label><input type="text" id="e-hiring" value="${esc(e.hiring)}" placeholder="Companies or agencies attending"></div>
+      <div class="two"><div class="field"><label for="e-url">Event page</label><input type="url" id="e-url" value="${esc(e.url)}" placeholder="https://"></div><div class="field"><label for="e-cost">Cost</label><input type="text" id="e-cost" value="${esc(e.cost)}" placeholder="Free"></div></div>
+      <div class="field"><label for="e-notes">Notes and prep</label><textarea id="e-notes" rows="4" placeholder="Who to find, which stories to tell, what to bring">${esc(e.notes)}</textarea></div>
+      <div id="ev-err" hidden></div>
+    </form>
+    <div class="drawer-foot"><div class="grp">${id ? '<button class="btn danger" data-act="ev-delete">Delete</button>' : ''}</div><div class="grp"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="save-ev">Save</button></div></div>`);
+  $("#drawer").dataset.id = id || "";
+  $("#ev-form").addEventListener("submit", ev => { ev.preventDefault(); saveEvent(); });
+  $("#save-ev").addEventListener("click", saveEvent);
+}
+
+async function saveEvent() {
+  const id = $("#drawer").dataset.id; const prev = id ? events.find(x => x.id === id) : null;
+  const name = $("#e-name").value.trim(); const url = $("#e-url").value.trim(); const err = $("#ev-err");
+  if (!name) { err.hidden = false; err.className = "errline"; err.textContent = "Give the event a name."; return; }
+  if (url && !safeUrl(url)) { err.hidden = false; err.className = "errline"; err.textContent = "Links must start with https://."; return; }
+  const body = { ...(prev ? (({ id: _i, ...r }) => r)(prev) : {}), name, date: $("#e-date").value, time: $("#e-time").value.trim(), kind: $("#e-kind").value, status: $("#e-status").value,
+    place: $("#e-place").value.trim(), hiring: $("#e-hiring").value.trim(), url, cost: $("#e-cost").value.trim(), notes: $("#e-notes").value.trim(), people: prev?.people || [], createdAt: prev?.createdAt || Date.now(), updatedAt: Date.now() };
+  if (!body.trackCode) body.trackCode = evCode(body);
+  try { await (id ? db.collection("events").doc(id) : db.collection("events").doc()).set(body); toast("Event saved"); closeDrawer(); }
+  catch (e) { err.hidden = false; err.className = "errline"; err.textContent = writeErrorText(e); }
+}
+
+function addPerson(id) {
+  const e = events.find(x => x.id === id); if (!e) return;
+  openDrawer(`
+    <div class="drawer-head"><div><h2>Someone you met</h2><div class="sub">${esc(e.name)}</div></div><button class="btn small" data-act="close">Cancel</button></div>
+    <form class="drawer-body grid" id="p-form" novalidate>
+      <div class="field"><label for="p-name">Name *</label><input type="text" id="p-name"></div>
+      <div class="two"><div class="field"><label for="p-role">Role</label><input type="text" id="p-role" placeholder="Recruiter, hiring manager…"></div><div class="field"><label for="p-company">Company or agency</label><input type="text" id="p-company"></div></div>
+      <div class="field"><label for="p-contact">Email, phone or LinkedIn</label><input type="text" id="p-contact"></div>
+      <div class="field"><label for="p-note">What you talked about</label><textarea id="p-note" rows="3"></textarea></div>
+      <label class="check"><input type="checkbox" id="p-rec"> Add to Recruiters, with a check-in in 2 days</label>
+      <div id="p-err" hidden></div>
+    </form>
+    <div class="drawer-foot"><div class="grp"></div><div class="grp"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="save-p">Save</button></div></div>`);
+  $("#drawer").dataset.id = id;
+  $("#p-form").addEventListener("submit", ev => { ev.preventDefault(); savePerson(); });
+  $("#save-p").addEventListener("click", savePerson);
+}
+
+async function savePerson() {
+  const id = $("#drawer").dataset.id; const e = events.find(x => x.id === id); if (!e) return;
+  const p = { name: $("#p-name").value.trim(), role: $("#p-role").value.trim(), company: $("#p-company").value.trim(), contact: $("#p-contact").value.trim(), note: $("#p-note").value.trim(), followedUp: false, at: today() };
+  if (!p.name) { const err = $("#p-err"); err.hidden = false; err.className = "errline"; err.textContent = "Add their name."; return; }
+  const { id: _i, ...body } = e; body.people = (e.people || []).concat(p); body.updatedAt = Date.now();
+  try {
+    await db.collection("events").doc(id).set(body);
+    if ($("#p-rec").checked) {
+      const rid = ("ev-" + norm(p.company || "contact").replace(/ /g, "-").slice(0, 20) + "-" + norm(p.name).replace(/ /g, "-").slice(0, 20)).replace(/-+$/, "");
+      await db.collection("recruiters").doc(rid).set({ name: p.name, agency: p.company || "", context: `Met at ${e.name}${p.role ? ` (${p.role})` : ""}${p.note ? `: ${p.note}` : ""}`.slice(0, 300), tier: "new", trackCode: evCode(e), lastContact: e.date || today(), nextCheckIn: addDays(today(), 2), note: p.contact ? `Contact: ${p.contact}` : "", createdAt: Date.now() });
+    }
+    toast("Saved"); closeDrawer();
+  } catch (er) { toast(writeErrorText(er)); }
+}
+
+async function evUpdate(id, fn) {
+  const e = events.find(x => x.id === id); if (!e) return;
+  const { id: _i, ...body } = e; fn(body); body.updatedAt = Date.now();
+  try { await db.collection("events").doc(id).set(body); } catch (er) { toast(writeErrorText(er)); }
+}
+
 async function recContacted(id) {
   const r = recruiters.find(x => x.id === id); if (!r) return;
   const { id: _id, ...body } = r;
@@ -1243,7 +1363,7 @@ async function saveDoc() {
 function setView(v) {
   view = v;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
-  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights"; $("#view-recruiters").hidden = view !== "recruiters";
+  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights"; $("#view-recruiters").hidden = view !== "recruiters"; $("#view-events").hidden = view !== "events";
   if (view === "insights") renderInsights();
 }
 document.addEventListener("click", async (e) => {
@@ -1259,6 +1379,12 @@ document.addEventListener("click", async (e) => {
   if (act === "apply") { e.preventDefault(); t.disabled = true; await applyNow(t.dataset.id); return; }
   if (act === "undo-apply") { t.disabled = true; await undoApply(); return; }
   if (act === "open-app") { e.preventDefault(); showApp(t.dataset.id); return; }
+  if (act === "add-event") { editEvent(null); return; }
+  if (act === "edit-event") { editEvent(t.dataset.id); return; }
+  if (act === "ev-person") { addPerson(t.dataset.id); return; }
+  if (act === "ev-status") { t.disabled = true; await evUpdate(t.dataset.id, b => { b.status = t.dataset.status; }); toast(`Marked ${t.textContent}`); return; }
+  if (act === "ev-followed") { t.disabled = true; await evUpdate(t.dataset.id, b => { b.people = (b.people || []).map((p, i) => i === Number(t.dataset.i) ? { ...p, followedUp: true } : p); }); return; }
+  if (act === "ev-delete") { if (!t.dataset.armed) { t.dataset.armed = "1"; t.textContent = "Tap again to delete"; return; } try { await db.collection("events").doc($("#drawer").dataset.id).delete(); closeDrawer(); toast("Event deleted"); } catch (er) { toast(writeErrorText(er)); } return; }
   if (act === "show-closed") { e.preventDefault(); $("#closed").checked = true; renderList(); return; }
   if (act === "close") closeDrawer();
   if (act === "add") editApp(null);
@@ -1332,6 +1458,7 @@ renderAll();
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
   db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const bv = s.docs.find(d => d.id === "bounces"); bounces = bv && Array.isArray(bv.data().items) ? bv.data().items : []; renderRecruiters(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
   db.collection("recruiters").onSnapshot(s => { recruiters = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRecruiters(); }, () => {});
+  db.collection("events").onSnapshot(s => { events = s.docs.map(d => ({ id: d.id, ...d.data() })); renderEvents(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();
 </script>
