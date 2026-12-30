@@ -34,9 +34,10 @@ them for the ledger's nightly import. No Claude usage. The first run only record
 what is already open; after that, new roles scoring 6/10 or more with no hard blocker
 are pushed to the phone.
 
-Setup: Vercel env `WATCH_KEY` (a long random string) and optionally `NTFY_TOPIC`
-(a long, hard-to-guess topic name; subscribe to it in the free ntfy app). GitHub
-repository secret `WATCH_KEY` with the same value.
+Setup: Vercel env `WATCH_KEY` (a long random string) and GitHub repository secret
+`WATCH_KEY` with the same value. Alerts are optional: set `NTFY_TOPIC` (a long,
+hard-to-guess name) and either subscribe to it in the ntfy app or at ntfy.sh in a
+browser, or also set `NTFY_EMAIL` to get each alert by email with no app.
 
 # Tailored resume links
 
