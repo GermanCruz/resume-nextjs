@@ -1,0 +1,26 @@
+name: Job watch
+
+# Every hour, ask the site to check the job boards in
+# src/data/watch-companies.ts for new roles. The work runs on Vercel
+# (/api/job-watch); this only triggers it, so each run takes a few seconds
+# of GitHub Actions time.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the watcher
+        env:
+          WATCH_KEY: ${{ secrets.WATCH_KEY }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://resume-nextjs-three.vercel.app' }}
+        run: |
+          if [ -z "$WATCH_KEY" ]; then echo "WATCH_KEY secret is not set; skipping."; exit 0; fi
+          curl -fsS --max-time 90 -H "Authorization: Bearer $WATCH_KEY" "$SITE_URL/api/job-watch" -o result.json
+          node -e 'const r=require("./result.json"); console.log(JSON.stringify({ranAt:r.ranAt,firstRun:r.firstRun,newMatches:r.newMatches,worthALook:r.worthALook},null,1)); const bad=Object.entries(r.boards||{}).filter(([,v])=>!v.startsWith("ok")); if(bad.length) console.log("Boards to fix in src/data/watch-companies.ts:", JSON.stringify(Object.fromEntries(bad)));'

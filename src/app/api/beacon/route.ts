@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
 import { CODE_RE, recordHit } from "@/lib/hits";
+import { notify } from "@/lib/notify";
+import { getTailor } from "@/lib/tailor";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +11,15 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const { code } = JSON.parse((await req.text()) || "{}");
-    if (typeof code === "string" && CODE_RE.test(code)) await recordHit(code, await headers(), false, true);
+    if (typeof code === "string" && CODE_RE.test(code)) {
+      const kind = await recordHit(code, await headers(), false, true);
+      // A person has had the tracked resume open for a few seconds: a good
+      // moment to follow up, so alert German's phone.
+      if (kind === "engaged" && !code.startsWith("ci-") && code !== "setup-check") {
+        const t = await getTailor(code);
+        await notify("Someone is reading your resume", t ? `${t.role} at ${t.company} (link ${code})` : `Tracked link ${code}`);
+      }
+    }
   } catch {
     // ignore malformed beacons
   }

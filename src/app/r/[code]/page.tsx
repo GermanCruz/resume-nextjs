@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import ResumePage from "../../page";
+import { Resume } from "@/components/resume";
+import { getTailor } from "@/lib/tailor";
 import { recordHit } from "@/lib/hits";
 import { EngagedBeacon } from "@/components/engaged-beacon";
 
-// Tracked copy of the resume: /r/<code>, one code per job application.
+// Tracked copy of the resume: /r/<code>, one code per job application. If a
+// tailoring is stored for the code (see /api/tailor), the page is written for
+// that role.
 // Each visit is recorded on the server (see src/lib/hits.ts), with email
 // security scanners and link previews counted separately from people.
 export const dynamic = "force-dynamic";
@@ -33,9 +36,10 @@ export default async function TrackedResumePage({
   } catch {
     // ignore
   }
+  const tailor = await getTailor(code);
   return (
     <>
-      <ResumePage />
+      <Resume tailor={tailor} />
       {!self && <EngagedBeacon code={code} />}
     </>
   );

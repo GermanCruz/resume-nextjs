@@ -22,3 +22,26 @@ before the page is updated from this file.
 in the private Vercel Blob store `resume-link-hits`. Scanners and link previews are
 counted separately from people; add `?me=1` to mark your own visit. No IPs are stored.
 `/api/link-hits?key=$HITS_KEY` returns counts per code for the ledger's nightly sync.
+
+# Job watcher
+
+Every hour, `.github/workflows/job-watch.yml` calls `/api/job-watch`, which reads the
+public job-board APIs (Greenhouse, Lever, Ashby) of the companies in
+`src/data/watch-companies.ts`, keeps IT support, robotics, fleet and data center roles
+in the U.S., scores each against German's skills (`src/lib/jobwatch.ts`), and stores
+new ones in the private Blob store. `/api/new-jobs?key=$WATCH_KEY&since=<ISO>` returns
+them for the ledger's nightly import. No Claude usage. The first run only records
+what is already open; after that, new roles scoring 6/10 or more with no hard blocker
+are pushed to the phone.
+
+Setup: Vercel env `WATCH_KEY` (a long random string) and optionally `NTFY_TOPIC`
+(a long, hard-to-guess topic name; subscribe to it in the free ntfy app). GitHub
+repository secret `WATCH_KEY` with the same value.
+
+# Tailored resume links
+
+`/api/tailor?key=$WATCH_KEY&code=<code>&company=...&role=...&headline=...&skills=a,b,c`
+makes `/r/<code>` show a version written for that role: a matching headline, a
+"Prepared for" line, Work and Skills open, and the posting's skills listed first.
+When a person has the page open for a few seconds, the phone gets an alert
+(with `NTFY_TOPIC` set).
