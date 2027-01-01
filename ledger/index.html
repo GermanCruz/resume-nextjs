@@ -103,6 +103,18 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) 110px minmax(0, 1.4fr) 92px; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .row:last-child { border-bottom: 0; }
+.radar { display: grid; gap: 12px; }
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+.rcard.done { opacity: .62; }
+.rcard .rhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.rcard .rhead b { font-size: 16px; }
+.rcard p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.rcard ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.rcard .ract a.btn { text-decoration: none; }
+.rcard .ract { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--sunken); padding: 2px; border-radius: 8px; }
+.seg button { border: 0; background: transparent; padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .row.rec { grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.2fr) auto; cursor: default; }
 @media (max-width: 760px) { .row.rec { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; } .row.rec > * { grid-area: auto !important; } }
 .row:not(.head):hover { background: var(--sunken); }
@@ -225,6 +237,7 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
       <button id="tab-apps" role="tab" aria-selected="true" data-view="apps">Applications</button>
       <button id="tab-docs" role="tab" aria-selected="false" data-view="docs">Resumes &amp; letters</button>
       <button id="tab-recruiters" role="tab" aria-selected="false" data-view="recruiters">Recruiters</button>
+      <button id="tab-radar" role="tab" aria-selected="false" data-view="radar">Radar</button>
       <button id="tab-insights" role="tab" aria-selected="false" data-view="insights">Insights</button>
     </div>
   </header>
@@ -271,6 +284,11 @@ legend { font-family: var(--f-display); font-weight: 600; padding: 0 6px; }
     <div id="reclist" class="list"></div>
   </section>
 
+  <section id="view-radar" class="docs" hidden>
+    <p class="muted" style="margin:0; max-width:68ch">Bay Area robotics and hardware companies that just raised money. They hire technicians in the weeks after a round, so reach the operations team directly, early, with your tracked link.</p>
+    <div id="radarlist" class="radar"></div>
+  </section>
+
   <section id="view-insights" class="docs" hidden>
     <div id="health" class="healthline" hidden></div>
     
@@ -306,7 +324,7 @@ const DOC_KINDS = [["resume", "Resume"], ["cover", "Cover letter"], ["other", "O
 const PROFILE = `Candidate: German Cruz, San Leandro CA, U.S. citizen, open to relocation and remote. ~3.5 years IT/desktop support plus robotics/field-tech (Tesla Optimus data collection, NVIDIA AV Linux contract, robotics startup teleoperation technician). CompTIA Security+ active. High school diploma, no degree. Fluent English and Spanish. Strengths: Windows, macOS, Ubuntu endpoint support; Windows Server; Jira and ticketing with SLAs; CCTV and badge/access control; barcode printers (ZPL); Microsoft Defender and SentinelOne; Exchange and SharePoint; Windows 11 imaging (Dell Image Assist); Kandji MDM; Okta admin incl. Okta Workflows; Google Workspace admin; Active Directory, Group Policy, Microsoft 365; DHCP/DNS; managed switches/VLANs; PowerShell; VMware; printers/peripherals; conference room AV setup; hardware lifecycle and asset tracking; robotics hardware troubleshooting. Does NOT have: Intune, SCCM, Autopilot, Entra ID, Jamf, Zoom Rooms, Salesforce, CAD, PCB rework, a degree, a security clearance. Pay floor $45/hr.`;
 
 let db = null, assets = null, downloads = null, sample = null;
-let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [], bounces = [];
+let apps = [], docs = [], market = [], plan = null, seenStats = null, linkViews = null, health = null, recruiters = [], bounces = [], radar = [];
 const RESUME_SITE = "https://resume-nextjs-three.vercel.app";
 function trackCode(a) { let h = 7; for (const c of String(a.id || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (norm(a.company).replace(/ /g, "-").slice(0, 18) || "job") + "-" + h.toString(36).slice(-4); }
 const trackUrl = (a) => `${RESUME_SITE}/r/${trackCode(a)}`;
@@ -942,6 +960,43 @@ function renderRecruiters() {
   }).join("");
 }
 
+const RADAR_STATUS = [["new", "New"], ["contacted", "Reached out"], ["applied", "Applied"], ["talking", "Talking"], ["pass", "Pass"]];
+const FIT = { A: "Strong fit", B: "Possible fit", C: "Side income" };
+function renderRadar() {
+  const el = $("#radarlist"); if (!el) return;
+  if (!radar.length) { el.innerHTML = `<div class="empty"><p>No companies on the radar yet. The Monday scan adds newly funded ones.</p></div>`; return; }
+  const sOrder = { talking: 0, new: 1, contacted: 2, applied: 3, pass: 4 };
+  const list = radar.slice().sort((a, b) => (sOrder[a.status] ?? 1) - (sOrder[b.status] ?? 1) || (a.rank ?? 99) - (b.rank ?? 99) || String(b.roundDate || "").localeCompare(String(a.roundDate || "")));
+  el.innerHTML = list.map(r => {
+    const code = r.trackCode; const url = code ? `${RESUME_SITE}/r/${code}` : "";
+    const st = code ? linkViews?.codes?.[code] : null;
+    const opened = st?.engaged ? `<span class="tag good">Read your resume</span>` : st?.person ? `<span class="tag good">Opened your link</span>` : "";
+    const roles = Array.isArray(r.roles) ? r.roles.filter(Boolean) : [];
+    const src = safeUrl(r.source);
+    const status = RADAR_STATUS.some(([k]) => k === r.status) ? r.status : "new";
+    return `<div class="rcard${status === "pass" ? " done" : ""}" data-radar="${esc(r.id)}">
+      <div class="rhead"><b>${esc(r.company)}</b><span class="muted">${esc(r.location || "")}</span>${r.fit ? `<span class="tag${r.fit === "A" ? " good" : " ex"}">${esc(FIT[r.fit] || r.fit)}</span>` : ""}${opened}</div>
+      <div class="muted" style="font-size:13px">${esc(r.round || "Funding round")}${r.roundDate ? ` · ${esc(/^\d{4}-\d{2}-\d{2}$/.test(r.roundDate) ? shortDate(r.roundDate) : /^\d{4}-\d{2}$/.test(r.roundDate) ? new Date(+r.roundDate.slice(0, 4), +r.roundDate.slice(5) - 1, 1).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : r.roundDate)}` : ""}</div>
+      ${r.why ? `<p>${esc(r.why)}</p>` : ""}
+      ${roles.length ? `<ul>${roles.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">No matching posting yet: a cold note to the operations lead.</p>`}
+      ${r.avoid ? `<p class="muted" style="font-size:13px">Skip: ${esc(r.avoid)}</p>` : ""}
+      <div class="ract">
+        ${canWrite ? `<span class="seg" role="group" aria-label="Status">${RADAR_STATUS.map(([k, l]) => `<button data-act="radar-status" data-id="${esc(r.id)}" data-status="${k}" aria-pressed="${k === status}">${l}</button>`).join("")}</span>` : `<span class="tag ex">${esc(Object.fromEntries(RADAR_STATUS)[status])}</span>`}
+        ${url ? `<button class="btn small" data-act="copy-link" data-url="${esc(url)}">Copy link</button>` : ""}
+        ${src ? `<a class="btn small" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Posting</a>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function radarStatus(id, status) {
+  const r = radar.find(x => x.id === id); if (!r || r.status === status) return;
+  const { id: _id, ...body } = r;
+  body.status = status; body.statusDate = today(); body.updatedAt = Date.now();
+  try { await db.collection("radar").doc(id).set(body); toast(status === "pass" ? "Moved to the bottom." : "Saved."); }
+  catch (e) { toast(writeErrorText(e)); }
+}
+
 async function recContacted(id) {
   const r = recruiters.find(x => x.id === id); if (!r) return;
   const { id: _id, ...body } = r;
@@ -951,7 +1006,7 @@ async function recContacted(id) {
 }
 
 function renderAll() {
-  renderPipeline(); renderList(); renderMomentum(); renderDocs(); renderRecruiters(); if (view === "insights") renderInsights();
+  renderPipeline(); renderList(); renderMomentum(); renderDocs(); renderRecruiters(); renderRadar(); if (view === "insights") renderInsights();
   $("#examples").hidden = !(canWrite && (apps.some(a => a.example) || docs.some(d => d.example)));
   $("#add-app").disabled = !canWrite; $("#add-doc").disabled = !canWrite;
 }
@@ -1243,7 +1298,7 @@ async function saveDoc() {
 function setView(v) {
   view = v;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
-  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights"; $("#view-recruiters").hidden = view !== "recruiters";
+  $("#view-apps").hidden = view !== "apps"; $("#view-docs").hidden = view !== "docs"; $("#view-insights").hidden = view !== "insights"; $("#view-recruiters").hidden = view !== "recruiters"; $("#view-radar").hidden = view !== "radar";
   if (view === "insights") renderInsights();
 }
 document.addEventListener("click", async (e) => {
@@ -1255,6 +1310,7 @@ document.addEventListener("click", async (e) => {
   if (t.matches(".row[data-id]")) { showApp(t.dataset.id); return; }
   const act = t.dataset.act;
   if (act === "copy-link") { try { await navigator.clipboard.writeText(t.dataset.url); toast("Link copied"); } catch (_) { toast("Select the link above and copy it"); } return; }
+  if (act === "radar-status") { t.disabled = true; await radarStatus(t.dataset.id, t.dataset.status); t.disabled = false; return; }
   if (act === "rec-contacted") { t.disabled = true; await recContacted(t.dataset.id); return; }
   if (act === "apply") { e.preventDefault(); t.disabled = true; await applyNow(t.dataset.id); return; }
   if (act === "undo-apply") { t.disabled = true; await undoApply(); return; }
@@ -1330,8 +1386,9 @@ renderAll();
   const refreshDrawer = () => { const d = $("#drawer"); if (!d.hidden && d.dataset.id && d.querySelector(".kv")) showApp(d.dataset.id); };
   db.collection("applications").onSnapshot(s => { apps = s.docs.map(d => prep({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
   db.collection("market").onSnapshot(s => { market = s.docs.map(d => prepMarket({ id: d.id, ...d.data() })); if (view === "insights") renderInsights(); }, () => {});
-  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const bv = s.docs.find(d => d.id === "bounces"); bounces = bv && Array.isArray(bv.data().items) ? bv.data().items : []; renderRecruiters(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
+  db.collection("insights").onSnapshot(s => { const p = s.docs.find(d => d.id === "learning-plan"); plan = p ? p.data() : null; const sv = s.docs.find(d => d.id === "seen-rate"); seenStats = sv ? sv.data() : null; const lv = s.docs.find(d => d.id === "link-views"); linkViews = lv ? lv.data() : null; const bv = s.docs.find(d => d.id === "bounces"); bounces = bv && Array.isArray(bv.data().items) ? bv.data().items : []; renderRecruiters(); renderRadar(); health = { jobs: Object.fromEntries(s.docs.filter(d => d.id.startsWith("health-")).map(d => [d.id.slice(7), d.data()])) }; renderHealth(); renderList(); if (view === "insights") renderInsights(); }, () => {});
   db.collection("recruiters").onSnapshot(s => { recruiters = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRecruiters(); }, () => {});
+  db.collection("radar").onSnapshot(s => { radar = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRadar(); }, () => {});
   db.collection("documents").onSnapshot(s => { docs = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); refreshDrawer(); done(); }, onErr);
 })();
 </script>
